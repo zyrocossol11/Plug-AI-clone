@@ -17,7 +17,7 @@ A clean, self-hosted AI texting and reply assistant you can run in a single Dock
 
    ```bash
    git clone https://github.com/zyrocossol11/plug-ai-clone.git
-   cd plug-ai
+   cd plug-ai-clone
    ```
 
 2. **Configure your API key**
