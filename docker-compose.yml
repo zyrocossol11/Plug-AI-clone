@@ -1,0 +1,14 @@
+services:
+  plug-ai:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: plug-ai
+    ports:
+      - "${PORT:-3000}:3000"
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      GEMINI_API_KEY: ${GEMINI_API_KEY:?Set GEMINI_API_KEY in .env or your shell environment}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-4-hydrogen}
+    restart: unless-stopped

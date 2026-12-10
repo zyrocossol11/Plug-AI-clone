@@ -1,0 +1,6 @@
+{
+  "name": "Plug AI",
+  "description": "Self-hosted AI texting and reply assistant for crafting natural replies, openers, and conversation advice.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
