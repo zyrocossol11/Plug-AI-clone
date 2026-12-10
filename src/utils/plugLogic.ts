@@ -131,19 +131,45 @@ export function parseRepliesResponse(rawText: string | undefined): ReplySuggesti
     return [];
   }
 
-  const cleaned = rawText
-    .trim()
-    .replace(/^```json\s*/i, '')
-    .replace(/^```\s*/i, '')
-    .replace(/```\s*$/i, '')
-    .trim();
+  const trimmed = rawText.trim();
+  const fencedMatch = trimmed.match(/```(?:json)?\s*([\s\S]*?)```/i);
+  let candidate = (fencedMatch ? fencedMatch[1] : trimmed).trim();
 
-  const parsed = JSON.parse(cleaned) as { replies?: unknown };
-  if (!parsed || !Array.isArray(parsed.replies)) {
-    throw new Error('Unexpected model response format.');
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(candidate);
+  } catch {
+    const firstObj = candidate.indexOf('{');
+    const lastObj = candidate.lastIndexOf('}');
+    const firstArr = candidate.indexOf('[');
+    const lastArr = candidate.lastIndexOf(']');
+
+    if (firstObj !== -1 && lastObj > firstObj) {
+      candidate = candidate.slice(firstObj, lastObj + 1);
+    } else if (firstArr !== -1 && lastArr > firstArr) {
+      candidate = candidate.slice(firstArr, lastArr + 1);
+    } else {
+      throw new Error('The AI returned an unreadable response. Please try again.');
+    }
+
+    try {
+      parsed = JSON.parse(candidate);
+    } catch {
+      throw new Error('The AI returned an unreadable response. Please try again.');
+    }
   }
 
-  return parsed.replies
+  const list = Array.isArray(parsed)
+    ? parsed
+    : parsed && typeof parsed === 'object' && Array.isArray((parsed as { replies?: unknown }).replies)
+      ? (parsed as { replies: unknown[] }).replies
+      : null;
+
+  if (!list) {
+    throw new Error('Unexpected model response format. Please try again.');
+  }
+
+  return list
     .filter((item): item is Record<string, unknown> => Boolean(item && typeof item === 'object'))
     .map((item, idx) => ({
       label:
@@ -238,4 +264,26 @@ export async function copyTextToClipboard(text: string): Promise<boolean> {
   }
   document.body.removeChild(textarea);
   return copied;
+}
+
+export async function readJsonResponse<T>(response: Response): Promise<T> {
+  const rawBody = await response.text();
+  if (!rawBody || !rawBody.trim()) {
+    throw new Error(
+      response.ok
+        ? 'Server returned an empty response. Please try again.'
+        : `Request failed (HTTP ${response.status}). Please try again.`,
+    );
+  }
+
+  try {
+    return JSON.parse(rawBody) as T;
+  } catch {
+    if (response.status === 413) {
+      throw new Error('Screenshot is too large. Please try a smaller image.');
+    }
+    throw new Error(
+      `Server returned an unexpected response (HTTP ${response.status}). Please try again.`,
+    );
+  }
 }

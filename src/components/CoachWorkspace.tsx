@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Send, Trash2 } from 'lucide-react';
-import { COACH_STARTERS } from '../utils/plugLogic';
+import { COACH_STARTERS, readJsonResponse } from '../utils/plugLogic';
 import type { CoachMessage } from '../utils/plugLogic';
 
 interface CoachWorkspaceProps {
@@ -42,7 +42,7 @@ export function CoachWorkspace({
         }),
       });
 
-      const data = (await response.json()) as { reply?: string; error?: string };
+      const data = await readJsonResponse<{ reply?: string; error?: string }>(response);
       if (!response.ok || !data.reply) {
         throw new Error(data.error || 'Could not get a response from Coach.');
       }

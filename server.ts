@@ -1,6 +1,7 @@
 import 'dotenv/config';
 import express from 'express';
 import fs from 'fs';
+import http from 'http';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { GoogleGenAI, Type } from '@google/genai';
@@ -50,15 +51,15 @@ function getErrorStatusAndMessage(err: unknown): { status: number; message: stri
   const fullText = err instanceof Error ? err.message : rawMessage;
 
   if (fullText.includes('GEMINI_API_KEY is not configured')) {
-    return { status: 503, message: rawMessage };
+    return { status: 500, message: rawMessage };
   }
   if (fullText.includes('429') || fullText.includes('RESOURCE_EXHAUSTED')) {
     return { status: 429, message: 'Rate limit reached. Please wait a moment and try again.' };
   }
   if (fullText.includes('503') || fullText.includes('UNAVAILABLE')) {
     return {
-      status: 503,
-      message: 'The AI model is temporarily busy. Please try again in a few seconds.',
+      status: 429,
+      message: 'The AI service is temporarily busy. Please try again in a few seconds.',
     };
   }
   if (fullText.includes('API_KEY_INVALID') || fullText.includes('PERMISSION_DENIED')) {
@@ -83,12 +84,12 @@ async function generateWithRetry(
   ai: GoogleGenAI,
   params: Parameters<GoogleGenAI['models']['generateContent']>[0],
 ) {
-  const delaysMs = [600, 1400];
+  const delaysMs = [500, 1000, 1500];
   let lastError: unknown;
 
   for (let attempt = 0; attempt <= delaysMs.length; attempt += 1) {
     const useFallbackModel =
-      attempt === delaysMs.length &&
+      attempt >= 2 &&
       params.model === 'gemini-4-hydrogen' &&
       !process.env.GEMINI_MODEL;
     const attemptParams = useFallbackModel
@@ -113,7 +114,7 @@ async function generateWithRetry(
 async function startServer() {
   const app = express();
 
-  app.use(express.json({ limit: '12mb' }));
+  app.use(express.json({ limit: '20mb' }));
 
   app.get('/api/health', (_req, res) => {
     res.json({
@@ -206,7 +207,7 @@ async function startServer() {
 
       const replies = parseRepliesResponse(response.text);
       if (replies.length === 0) {
-        res.status(502).json({ error: 'Model returned no suggestions. Try adding more context.' });
+        res.status(500).json({ error: 'Model returned no suggestions. Try adding more context.' });
         return;
       }
 
@@ -259,7 +260,7 @@ async function startServer() {
 
       const reply = response.text?.trim();
       if (!reply) {
-        res.status(502).json({ error: 'Coach returned an empty response. Please try again.' });
+        res.status(500).json({ error: 'Coach returned an empty response. Please try again.' });
         return;
       }
 
@@ -270,10 +271,42 @@ async function startServer() {
     }
   });
 
+  app.use('/api', (_req, res) => {
+    res.status(404).json({ error: 'API endpoint not found.' });
+  });
+
+  app.use(
+    '/api',
+    (
+      err: { status?: number; type?: string; message?: string },
+      _req: express.Request,
+      res: express.Response,
+      _next: express.NextFunction,
+    ) => {
+      if (err?.type === 'entity.too.large') {
+        res.status(413).json({ error: 'Screenshot is too large. Please try a smaller image.' });
+        return;
+      }
+      if (err?.type === 'entity.parse.failed') {
+        res.status(400).json({ error: 'Invalid request payload.' });
+        return;
+      }
+      res.status(err?.status || 500).json({
+        error: err?.message || 'Unexpected API error.',
+      });
+    },
+  );
+
+  const httpServer = http.createServer(app);
+
   if (process.env.NODE_ENV !== 'production') {
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
-      server: { middlewareMode: true },
+      server: {
+        middlewareMode: true,
+        ws: { server: httpServer },
+        hmr: process.env.DISABLE_HMR === 'true' ? false : { server: httpServer },
+      },
       appType: 'spa',
     });
     app.use(vite.middlewares);
@@ -290,7 +323,7 @@ async function startServer() {
     });
   }
 
-  app.listen(PORT, '0.0.0.0', () => {
+  httpServer.listen(PORT, '0.0.0.0', () => {
     console.log(`Plug AI listening on http://0.0.0.0:${PORT}`);
   });
 }

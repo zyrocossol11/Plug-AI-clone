@@ -6,6 +6,7 @@ import {
   TONE_OPTIONS,
   copyTextToClipboard,
   parseDataUrlImage,
+  readJsonResponse,
   validateGenerateInput,
 } from '../utils/plugLogic';
 import type {
@@ -64,16 +65,42 @@ export function GeneratorWorkspace({
       setErrorMsg('Please choose a PNG, JPEG, or WebP screenshot.');
       return;
     }
-    if (file.size > 8 * 1024 * 1024) {
-      setErrorMsg('Screenshot is too large. Please keep images under 8 MB.');
+    if (file.size > 15 * 1024 * 1024) {
+      setErrorMsg('Screenshot is too large. Please keep images under 15 MB.');
       return;
     }
     const reader = new FileReader();
     reader.onload = () => {
-      if (typeof reader.result === 'string') {
+      const rawDataUrl = typeof reader.result === 'string' ? reader.result : '';
+      if (!rawDataUrl) return;
+
+      const img = new Image();
+      img.onload = () => {
+        const maxDim = 1400;
+        const needsResize = img.width > maxDim || img.height > maxDim || file.size > 1_200_000;
+        if (!needsResize) {
+          setErrorMsg(null);
+          onImageChange(rawDataUrl);
+          return;
+        }
+        const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(img.width * scale));
+        canvas.height = Math.max(1, Math.round(img.height * scale));
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          setErrorMsg(null);
+          onImageChange(rawDataUrl);
+          return;
+        }
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
         setErrorMsg(null);
-        onImageChange(reader.result);
-      }
+        onImageChange(canvas.toDataURL('image/jpeg', 0.88));
+      };
+      img.onerror = () => {
+        setErrorMsg('Could not read that image file. Try another screenshot.');
+      };
+      img.src = rawDataUrl;
     };
     reader.readAsDataURL(file);
   };
@@ -135,10 +162,10 @@ export function GeneratorWorkspace({
         }),
       });
 
-      const data = (await response.json()) as {
+      const data = await readJsonResponse<{
         replies?: ReplySuggestion[];
         error?: string;
-      };
+      }>(response);
 
       if (!response.ok || !data.replies) {
         throw new Error(data.error || 'Could not generate suggestions.');

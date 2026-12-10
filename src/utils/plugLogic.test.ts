@@ -49,6 +49,13 @@ test('parseRepliesResponse handles markdown fenced JSON and limits to 3 items', 
   assert.equal(replies[0].text, 'Only if we split a pie');
 });
 
+test('parseRepliesResponse extracts JSON even with leading prose', () => {
+  const raw = 'Here are three options:\n{"replies":[{"label":"Warm","text":"Would love to grab coffee","reason":"Friendly"}]}\nHope that helps!';
+  const replies = parseRepliesResponse(raw);
+  assert.equal(replies.length, 1);
+  assert.equal(replies[0].label, 'Warm');
+});
+
 test('parseDataUrlImage extracts mimeType and base64 safely', () => {
   const parsed = parseDataUrlImage('data:image/png;base64,iVBORw0KGgo=');
   assert.deepEqual(parsed, { mimeType: 'image/png', base64: 'iVBORw0KGgo=' });

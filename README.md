@@ -16,8 +16,8 @@ A clean, self-hosted AI texting and reply assistant you can run in a single Dock
 1. **Clone the repository**
 
    ```bash
-   git clone https://github.com/zyrocossol11/plug-ai-clone.git
-   cd plug-ai-clone
+   git clone https://github.com/your-username/plug-ai.git
+   cd plug-ai
    ```
 
 2. **Configure your API key**
@@ -53,7 +53,7 @@ docker run -d \
 Requires Node.js 22+.
 
 ```bash
-npm install
+npm install --legacy-peer-deps
 cp .env.example .env
 # Add your GEMINI_API_KEY to .env
 npm run dev
