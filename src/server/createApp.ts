@@ -1,6 +1,7 @@
 import express from 'express';
-import { GoogleGenAI, Type } from '@google/genai';
+import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
 import {
+  COACH_SYSTEM_INSTRUCTION,
   buildAndroidAssetLinks,
   buildGenerationPrompt,
   parseRepliesResponse,
@@ -8,8 +9,23 @@ import {
 } from '../utils/plugLogic.ts';
 import type { GenerateRequestPayload } from '../utils/plugLogic.ts';
 
+const FAST_DEFAULT_MODEL = 'gemini-3.5-flash-lite';
+const FALLBACK_MODEL = 'gemini-4-hydrogen';
+
+let cachedClient: { apiKey: string; ai: GoogleGenAI } | null = null;
+
 function getDefaultModel(): string {
-  return process.env.GEMINI_MODEL?.trim() || 'gemini-4-hydrogen';
+  return process.env.GEMINI_MODEL?.trim() || FAST_DEFAULT_MODEL;
+}
+
+function getThinkingConfig(model: string): { thinkingLevel: ThinkingLevel } | undefined {
+  if (model.includes('flash-lite')) {
+    return { thinkingLevel: ThinkingLevel.MINIMAL };
+  }
+  if (model.startsWith('gemini-3') || model.startsWith('gemini-4')) {
+    return { thinkingLevel: ThinkingLevel.LOW };
+  }
+  return undefined;
 }
 
 function getGeminiClient(): GoogleGenAI {
@@ -17,7 +33,10 @@ function getGeminiClient(): GoogleGenAI {
   if (!apiKey || apiKey === 'MY_GEMINI_API_KEY') {
     throw new Error('GEMINI_API_KEY is not configured on the server.');
   }
-  return new GoogleGenAI({
+  if (cachedClient && cachedClient.apiKey === apiKey) {
+    return cachedClient.ai;
+  }
+  const ai = new GoogleGenAI({
     apiKey,
     httpOptions: {
       headers: {
@@ -25,6 +44,8 @@ function getGeminiClient(): GoogleGenAI {
       },
     },
   });
+  cachedClient = { apiKey, ai };
+  return ai;
 }
 
 function extractReadableErrorMessage(err: unknown): string {
@@ -78,17 +99,24 @@ async function generateWithRetry(
   ai: GoogleGenAI,
   params: Parameters<GoogleGenAI['models']['generateContent']>[0],
 ) {
-  const delaysMs = [500, 1000, 1500];
+  const delaysMs = [250, 600];
   let lastError: unknown;
 
   for (let attempt = 0; attempt <= delaysMs.length; attempt += 1) {
     const useFallbackModel =
-      attempt >= 2 &&
-      params.model === 'gemini-4-hydrogen' &&
-      !process.env.GEMINI_MODEL;
-    const attemptParams = useFallbackModel
-      ? { ...params, model: 'gemini-3.5-flash-lite' }
-      : params;
+      attempt >= 1 &&
+      !process.env.GEMINI_MODEL?.trim() &&
+      params.model === FAST_DEFAULT_MODEL;
+    const model = useFallbackModel ? FALLBACK_MODEL : String(params.model);
+    const thinkingConfig = getThinkingConfig(model);
+    const attemptParams = {
+      ...params,
+      model,
+      config: {
+        ...params.config,
+        ...(thinkingConfig ? { thinkingConfig } : {}),
+      },
+    };
 
     try {
       return await ai.models.generateContent(attemptParams);
@@ -265,12 +293,7 @@ export function createApp(): express.Express {
         model: getDefaultModel(),
         contents: `Conversation so far:\n${transcript}\n\nRespond as Plug AI Coach to the latest user message.`,
         config: {
-          systemInstruction: [
-            'You are Plug AI Coach, a grounded, practical texting and dating advisor.',
-            'Give direct, empathetic, concrete advice in 2–4 short paragraphs or bullet points.',
-            'When helpful, include 1–2 example messages the user can send verbatim.',
-            'Avoid manipulative tactics, jargon, or generic fluff.',
-          ].join('\n'),
+          systemInstruction: COACH_SYSTEM_INSTRUCTION,
         },
       });
 

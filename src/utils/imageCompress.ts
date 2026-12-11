@@ -1,14 +1,14 @@
 const MAX_INPUT_BYTES = 15 * 1024 * 1024;
-const PASSTHROUGH_MAX_DIM = 1280;
-const PASSTHROUGH_MAX_DATA_URL_LENGTH = 900_000;
-const TARGET_MAX_DATA_URL_LENGTH = 3_200_000;
+const PASSTHROUGH_MAX_DIM = 768;
+const PASSTHROUGH_MAX_DATA_URL_LENGTH = 450_000;
+const TARGET_MAX_DATA_URL_LENGTH = 1_500_000;
 const HARD_MAX_DATA_URL_LENGTH = 3_600_000;
 
 const COMPRESSION_PASSES: ReadonlyArray<{ maxDim: number; quality: number }> = [
-  { maxDim: 1280, quality: 0.84 },
-  { maxDim: 1280, quality: 0.72 },
-  { maxDim: 1024, quality: 0.62 },
-  { maxDim: 800, quality: 0.55 },
+  { maxDim: 1024, quality: 0.78 },
+  { maxDim: 1024, quality: 0.66 },
+  { maxDim: 896, quality: 0.58 },
+  { maxDim: 768, quality: 0.52 },
 ];
 
 function readBlobAsDataUrl(blob: Blob): Promise<string> {

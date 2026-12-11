@@ -107,7 +107,7 @@ To hide the browser address bar inside the APK, set `ANDROID_PACKAGE_NAME` and y
 | :--- | :--- | :--- | :--- |
 | `GEMINI_API_KEY` | Yes | — | Google Gemini API key used by the backend |
 | `PORT` | No | `3000` | Port the HTTP server listens on |
-| `GEMINI_MODEL` | No | `gemini-4-hydrogen` | Gemini model ID for generation and coaching |
+| `GEMINI_MODEL` | No | `gemini-3.5-flash-lite` | Gemini model ID for generation and coaching (use `gemini-4-hydrogen` for deeper reasoning) |
 | `ANDROID_PACKAGE_NAME` | No | — | Android package ID for `/.well-known/assetlinks.json` (TWA/APK) |
 | `ANDROID_SHA256_FINGERPRINTS` | No | — | Comma-separated SHA-256 cert fingerprints for Android TWA verification |
 
