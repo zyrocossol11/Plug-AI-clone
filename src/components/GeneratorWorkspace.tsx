@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react';
 import { Check, Copy, ImagePlus, RefreshCw, X } from 'lucide-react';
 import {
   REFINEMENT_OPTIONS,
-  SAMPLE_INPUTS,
   TONE_OPTIONS,
   copyTextToClipboard,
   parseDataUrlImage,
@@ -10,6 +9,7 @@ import {
   validateGenerateInput,
 } from '../utils/plugLogic';
 import { compressImageToDataUrl } from '../utils/imageCompress';
+import type { SupportedLanguage, UIStrings } from '../utils/i18n';
 import type {
   GenerationMode,
   RefinementOption,
@@ -19,6 +19,8 @@ import type {
 
 interface GeneratorWorkspaceProps {
   mode: GenerationMode;
+  language: SupportedLanguage;
+  strings: UIStrings;
   tone: ToneOption;
   messageText: string;
   context: string;
@@ -33,6 +35,8 @@ interface GeneratorWorkspaceProps {
 
 export function GeneratorWorkspace({
   mode,
+  language,
+  strings,
   tone,
   messageText,
   context,
@@ -55,11 +59,11 @@ export function GeneratorWorkspace({
     setCopiedIndex(null);
   }, [mode]);
 
+  const t = strings.generator;
   const isReply = mode === 'reply';
-  const heading = isReply ? 'Craft a Reply' : 'Craft an Opener';
-  const subheading = isReply
-    ? 'Upload a chat screenshot or paste their latest message to get three natural replies.'
-    : 'Upload a profile screenshot or paste a prompt to get three tailored opening lines.';
+  const heading = isReply ? t.replyHeading : t.openerHeading;
+  const subheading = isReply ? t.replySubheading : t.openerSubheading;
+  const activeToneLabel = strings.tones[tone];
 
   const readImageFile = (file: File) => {
     void compressImageToDataUrl(file)
@@ -96,7 +100,7 @@ export function GeneratorWorkspace({
   });
 
   const handleLoadSample = () => {
-    const sample = SAMPLE_INPUTS[mode];
+    const sample = strings.samples[mode];
     onMessageTextChange(sample.text);
     onContextChange(sample.context);
     setErrorMsg(null);
@@ -110,7 +114,7 @@ export function GeneratorWorkspace({
     });
 
     if (!validation.valid) {
-      setErrorMsg(validation.error ?? 'Please provide a screenshot or text.');
+      setErrorMsg(t.emptyInputError);
       return;
     }
 
@@ -125,6 +129,7 @@ export function GeneratorWorkspace({
         body: JSON.stringify({
           mode,
           tone,
+          language,
           messageText,
           context,
           refinement,
@@ -139,12 +144,12 @@ export function GeneratorWorkspace({
       }>(response);
 
       if (!response.ok || !data.replies) {
-        throw new Error(data.error || 'Could not generate suggestions.');
+        throw new Error(data.error || t.genericError);
       }
 
       onResults(data.replies);
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Something went wrong.');
+      setErrorMsg(err instanceof Error ? err.message : t.genericError);
     } finally {
       setIsLoading(false);
     }
@@ -158,7 +163,7 @@ export function GeneratorWorkspace({
         setCopiedIndex((prev) => (prev === idx ? null : prev));
       }, 1800);
     } else {
-      setErrorMsg('Could not copy automatically. Select the text to copy.');
+      setErrorMsg(t.copyFailed);
     }
   };
 
@@ -174,16 +179,16 @@ export function GeneratorWorkspace({
 
         <div className="space-y-2">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-zinc-700">Screenshot</span>
+            <span className="text-xs font-semibold text-zinc-700">{t.screenshot}</span>
             {imagePreview && (
               <button
                 type="button"
                 onClick={() => onImageChange(null)}
-                aria-label="Remove screenshot"
+                aria-label={t.removeAria}
                 className="inline-flex items-center gap-1 text-xs font-medium text-zinc-500 hover:text-zinc-900 transition-colors"
               >
                 <X className="w-3.5 h-3.5" aria-hidden="true" />
-                Remove
+                {t.remove}
               </button>
             )}
           </div>
@@ -205,7 +210,7 @@ export function GeneratorWorkspace({
             <div className="relative rounded-lg border border-zinc-200 bg-zinc-50 overflow-hidden p-2 flex items-center justify-center">
               <img
                 src={imagePreview}
-                alt="Uploaded conversation screenshot"
+                alt={t.screenshotAlt}
                 referrerPolicy="no-referrer"
                 className="max-h-52 w-auto rounded object-contain"
               />
@@ -236,10 +241,10 @@ export function GeneratorWorkspace({
                 aria-hidden="true"
               />
               <span className="block text-sm font-medium text-zinc-800">
-                Upload or paste screenshot
+                {t.uploadTitle}
               </span>
               <span className="block text-xs text-zinc-500 mt-0.5">
-                Click to browse, drag and drop, or press Ctrl+V
+                {t.uploadHint}
               </span>
             </button>
           )}
@@ -248,14 +253,14 @@ export function GeneratorWorkspace({
         <div className="space-y-1.5">
           <div className="flex items-center justify-between gap-2">
             <label htmlFor="message-input" className="text-xs font-semibold text-zinc-700">
-              {isReply ? 'Or paste chat text' : 'Or paste bio / prompt'}
+              {isReply ? t.replyTextLabel : t.openerTextLabel}
             </label>
             <button
               type="button"
               onClick={handleLoadSample}
               className="text-xs font-medium text-blue-600 hover:text-blue-700 transition-colors whitespace-nowrap shrink-0"
             >
-              Try Sample
+              {t.trySample}
             </button>
           </div>
           <textarea
@@ -266,20 +271,16 @@ export function GeneratorWorkspace({
               onMessageTextChange(e.target.value);
               if (errorMsg) setErrorMsg(null);
             }}
-            placeholder={
-              isReply
-                ? "Paste their last message or a short back-and-forth..."
-                : "Paste their profile prompt, bio, or photo caption..."
-            }
+            placeholder={isReply ? t.replyPlaceholder : t.openerPlaceholder}
             className="w-full rounded-lg border border-zinc-200 bg-white px-3.5 py-2.5 text-sm text-zinc-900 placeholder:text-zinc-400 focus:border-zinc-900 focus:outline-none focus:ring-2 focus:ring-zinc-900/10 resize-y"
           />
         </div>
 
         <div className="space-y-1.5">
-          <span className="block text-xs font-semibold text-zinc-700">Tone</span>
+          <span className="block text-xs font-semibold text-zinc-700">{t.toneLabel}</span>
           <div
             role="group"
-            aria-label="Select reply tone"
+            aria-label={t.toneGroupAria}
             className="grid grid-cols-4 gap-1 p-1 bg-zinc-100 rounded-lg"
           >
             {TONE_OPTIONS.map((option) => {
@@ -290,13 +291,13 @@ export function GeneratorWorkspace({
                   type="button"
                   aria-pressed={active}
                   onClick={() => onToneChange(option)}
-                  className={`py-2 px-2 text-xs font-medium rounded-md transition-all duration-150 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 ${
+                  className={`py-2 px-1 sm:px-2 text-[11px] sm:text-xs font-medium rounded-md transition-all duration-150 whitespace-nowrap shrink-0 truncate focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 ${
                     active
                       ? 'bg-white text-zinc-900 shadow-xs'
                       : 'text-zinc-600 hover:text-zinc-900'
                   }`}
                 >
-                  {option}
+                  {strings.tones[option]}
                 </button>
               );
             })}
@@ -305,18 +306,14 @@ export function GeneratorWorkspace({
 
         <div className="space-y-1.5">
           <label htmlFor="context-input" className="block text-xs font-semibold text-zinc-700">
-            Optional goal or note
+            {t.contextLabel}
           </label>
           <input
             id="context-input"
             type="text"
             value={context}
             onChange={(e) => onContextChange(e.target.value)}
-            placeholder={
-              isReply
-                ? 'e.g., Suggest grabbing coffee this week'
-                : 'e.g., Mention their dog without being cheesy'
-            }
+            placeholder={isReply ? t.replyContextPlaceholder : t.openerContextPlaceholder}
             className="w-full rounded-lg border border-zinc-200 bg-white px-3.5 py-2.5 text-sm text-zinc-900 placeholder:text-zinc-400 focus:border-zinc-900 focus:outline-none focus:ring-2 focus:ring-zinc-900/10"
           />
         </div>
@@ -337,10 +334,10 @@ export function GeneratorWorkspace({
           className="w-full py-3 px-5 rounded-lg bg-zinc-900 text-white text-sm font-medium hover:bg-zinc-800 disabled:opacity-60 disabled:cursor-not-allowed transition-all duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
         >
           {isLoading
-            ? 'Crafting suggestions...'
+            ? t.generatingBtn
             : isReply
-              ? 'Generate Replies'
-              : 'Generate Openers'}
+              ? t.generateReplyBtn
+              : t.generateOpenerBtn}
         </button>
       </section>
 
@@ -349,7 +346,7 @@ export function GeneratorWorkspace({
           <div className="space-y-4">
             <div className="flex items-center justify-between">
               <span className="text-sm font-semibold text-zinc-900">
-                Generating {tone.toLowerCase()} options...
+                {t.generatingStatus(activeToneLabel)}
               </span>
             </div>
             {[0, 1, 2].map((idx) => (
@@ -367,12 +364,12 @@ export function GeneratorWorkspace({
           <div className="space-y-4">
             <div className="flex items-center justify-between gap-4">
               <h2 className="text-sm font-semibold text-zinc-900">
-                {isReply ? 'Suggested Replies' : 'Suggested Openers'}
+                {isReply ? t.suggestedReplies : t.suggestedOpeners}
               </h2>
               <div className="flex items-center gap-2 text-xs text-zinc-500 tabular-nums">
-                <span>{tone}</span>
+                <span>{activeToneLabel}</span>
                 <span aria-hidden="true">·</span>
-                <span>{replies.length} options</span>
+                <span>{t.optionsCount(replies.length)}</span>
               </div>
             </div>
 
@@ -391,18 +388,18 @@ export function GeneratorWorkspace({
                       <button
                         type="button"
                         onClick={() => handleCopy(item.text, idx)}
-                        aria-label={`Copy ${item.label} suggestion`}
+                        aria-label={`${t.copy} ${item.label}`}
                         className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-zinc-200 bg-zinc-50 text-xs font-medium text-zinc-700 hover:bg-zinc-100 hover:text-zinc-900 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
                       >
                         {isCopied ? (
                           <>
                             <Check className="w-3.5 h-3.5 text-emerald-600" aria-hidden="true" />
-                            Copied
+                            {t.copied}
                           </>
                         ) : (
                           <>
                             <Copy className="w-3.5 h-3.5" aria-hidden="true" />
-                            Copy
+                            {t.copy}
                           </>
                         )}
                       </button>
@@ -422,7 +419,7 @@ export function GeneratorWorkspace({
 
             <div className="pt-2 flex flex-wrap items-center justify-between gap-3">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="text-xs text-zinc-500">Adjust:</span>
+                <span className="text-xs text-zinc-500">{t.adjust}</span>
                 {REFINEMENT_OPTIONS.map((refinement) => (
                   <button
                     key={refinement}
@@ -431,7 +428,7 @@ export function GeneratorWorkspace({
                     onClick={() => runGenerate(refinement)}
                     className="px-3 py-1.5 rounded-lg border border-zinc-200 bg-white text-xs font-medium text-zinc-700 hover:border-zinc-300 hover:text-zinc-900 transition-colors whitespace-nowrap shrink-0"
                   >
-                    {refinement}
+                    {strings.refinements[refinement]}
                   </button>
                 ))}
               </div>
@@ -442,7 +439,7 @@ export function GeneratorWorkspace({
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-zinc-200 bg-white text-xs font-medium text-zinc-700 hover:border-zinc-300 hover:text-zinc-900 transition-colors whitespace-nowrap shrink-0"
               >
                 <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
-                Regenerate
+                {t.regenerate}
               </button>
             </div>
           </div>
@@ -450,12 +447,10 @@ export function GeneratorWorkspace({
           <div className="bg-white border border-zinc-200 rounded-xl p-8 sm:p-10 text-center space-y-4">
             <div className="max-w-md mx-auto space-y-2">
               <h2 className="text-base font-semibold text-zinc-900">
-                Your suggestions appear here
+                {t.emptyTitle}
               </h2>
               <p className="text-sm text-zinc-600 leading-relaxed">
-                {isReply
-                  ? 'Drop a screenshot or paste what they texted on the left, choose a tone, and generate three ready-to-send replies.'
-                  : 'Add a profile screenshot or prompt on the left, pick a vibe, and get three natural opening lines.'}
+                {isReply ? t.emptyReplyBody : t.emptyOpenerBody}
               </p>
             </div>
             <div>
@@ -464,7 +459,7 @@ export function GeneratorWorkspace({
                 onClick={handleLoadSample}
                 className="px-4 py-2 rounded-lg border border-zinc-200 bg-zinc-50 text-xs font-medium text-zinc-800 hover:bg-zinc-100 transition-colors whitespace-nowrap shrink-0"
               >
-                Load Sample {isReply ? 'Conversation' : 'Profile Prompt'}
+                {isReply ? t.loadSampleReply : t.loadSampleOpener}
               </button>
             </div>
           </div>

@@ -1,13 +1,14 @@
 import express from 'express';
 import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
 import {
-  COACH_SYSTEM_INSTRUCTION,
   buildAndroidAssetLinks,
+  buildCoachSystemInstruction,
   buildGenerationPrompt,
   parseRepliesResponse,
   validateGenerateInput,
 } from '../utils/plugLogic.ts';
 import type { GenerateRequestPayload } from '../utils/plugLogic.ts';
+import { normalizeLanguage } from '../utils/i18n.ts';
 
 const FAST_DEFAULT_MODEL = 'gemini-3.5-flash-lite';
 const FALLBACK_MODEL = 'gemini-4-hydrogen';
@@ -178,6 +179,8 @@ export function createApp(): express.Express {
       const messageText = typeof body.messageText === 'string' ? body.messageText : '';
       const context = typeof body.context === 'string' ? body.context : '';
       const refinement = body.refinement;
+      const language =
+        typeof body.language === 'string' ? normalizeLanguage(body.language) : undefined;
       const imageBase64 = typeof body.imageBase64 === 'string' ? body.imageBase64 : undefined;
       const imageMimeType = typeof body.imageMimeType === 'string' ? body.imageMimeType : 'image/png';
 
@@ -194,6 +197,7 @@ export function createApp(): express.Express {
         messageText,
         context,
         refinement,
+        language,
         imageBase64,
         imageMimeType,
       });
@@ -229,15 +233,15 @@ export function createApp(): express.Express {
                   properties: {
                     label: {
                       type: Type.STRING,
-                      description: 'Short 1-2 word style label for this option.',
+                      description: 'Short 1-2 word play name strictly in the output language.',
                     },
                     text: {
                       type: Type.STRING,
-                      description: 'The exact message the user can copy and send.',
+                      description: 'The exact native-sounding message the user can copy and send.',
                     },
                     reason: {
                       type: Type.STRING,
-                      description: 'One concise sentence explaining why this option works.',
+                      description: 'One concise wingman sentence strictly in the output language explaining why this play works.',
                     },
                   },
                   required: ['label', 'text', 'reason'],
@@ -265,8 +269,11 @@ export function createApp(): express.Express {
   app.post('/api/coach', async (req, res) => {
     try {
       const body = (req.body ?? {}) as {
+        language?: string;
         messages?: Array<{ role?: string; text?: string }>;
       };
+      const language =
+        typeof body.language === 'string' ? normalizeLanguage(body.language) : undefined;
 
       const history = Array.isArray(body.messages)
         ? body.messages
@@ -285,15 +292,16 @@ export function createApp(): express.Express {
       }
 
       const ai = getGeminiClient();
+      const latestUserMessage = [...history].reverse().find((m) => m.role === 'user')?.text;
       const transcript = history
         .map((m) => `${m.role === 'user' ? 'User' : 'Coach'}: ${m.text.trim()}`)
         .join('\n\n');
 
       const response = await generateWithRetry(ai, {
         model: getDefaultModel(),
-        contents: `Conversation so far:\n${transcript}\n\nRespond as Plug AI Coach to the latest user message.`,
+        contents: `Conversation so far:\n${transcript}\n\nRespond to the latest user message in their exact language.`,
         config: {
-          systemInstruction: COACH_SYSTEM_INSTRUCTION,
+          systemInstruction: buildCoachSystemInstruction(language, latestUserMessage),
         },
       });
 

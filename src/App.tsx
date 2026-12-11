@@ -15,6 +15,12 @@ import {
   parseInitialView,
 } from './utils/plugLogic';
 import { compressImageToDataUrl } from './utils/imageCompress';
+import {
+  UI_STRINGS,
+  detectPreferredLanguage,
+  getLanguageMeta,
+} from './utils/i18n';
+import type { SupportedLanguage } from './utils/i18n';
 import type {
   AppView,
   CoachMessage,
@@ -25,6 +31,7 @@ import type {
 } from './utils/plugLogic';
 
 const HISTORY_STORAGE_KEY = 'plug-ai-history-v1';
+const LANGUAGE_STORAGE_KEY = 'plug-ai-lang-v1';
 const SHARE_CACHE = 'plug-ai-share-v1';
 const SHARE_IMAGE_KEY = '/_shared/image';
 
@@ -70,7 +77,26 @@ export default function App() {
     opener: createEmptyDraft('Witty'),
   }));
   const [coachMessages, setCoachMessages] = useState<CoachMessage[]>([]);
+  const [language, setLanguage] = useState<SupportedLanguage>(() => {
+    try {
+      const saved = window.localStorage.getItem(LANGUAGE_STORAGE_KEY);
+      return detectPreferredLanguage(saved, window.navigator.languages ?? [window.navigator.language]);
+    } catch {
+      return 'en';
+    }
+  });
   const [history, setHistory] = useState<HistoryEntry[]>(loadInitialHistory);
+
+  useEffect(() => {
+    const meta = getLanguageMeta(language);
+    document.documentElement.lang = meta.code;
+    document.documentElement.dir = meta.dir;
+    try {
+      window.localStorage.setItem(LANGUAGE_STORAGE_KEY, language);
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [language]);
 
   useEffect(() => {
     try {
@@ -153,13 +179,17 @@ export default function App() {
 
   const activeMode: GenerationMode = activeView === 'opener' ? 'opener' : 'reply';
   const activeDraft = drafts[activeMode];
+  const strings = UI_STRINGS[language];
 
   return (
     <div className="min-h-[100dvh] flex flex-col bg-[#fafafa] text-zinc-900">
       <Header
         activeView={activeView}
         historyCount={history.length}
+        language={language}
+        strings={strings.nav}
         onSelectView={setActiveView}
+        onLanguageChange={setLanguage}
         onNewDraft={handleNewDraft}
       />
 
@@ -167,12 +197,15 @@ export default function App() {
         <InstallBanner
           isInstallable={isInstallable}
           isInstalled={isInstalled}
+          strings={strings.pwa}
           onInstall={install}
         />
 
         {activeView === 'reply' || activeView === 'opener' ? (
           <GeneratorWorkspace
             mode={activeMode}
+            language={language}
+            strings={strings}
             tone={activeDraft.tone}
             messageText={activeDraft.messageText}
             context={activeDraft.context}
@@ -186,12 +219,15 @@ export default function App() {
           />
         ) : activeView === 'coach' ? (
           <CoachWorkspace
+            language={language}
+            strings={strings.coach}
             messages={coachMessages}
             onMessagesChange={setCoachMessages}
           />
         ) : (
           <HistoryView
             entries={history}
+            strings={strings}
             onDeleteEntry={(id) =>
               setHistory((prev) => prev.filter((item) => item.id !== id))
             }
@@ -204,20 +240,21 @@ export default function App() {
 
       <footer className="border-t border-zinc-200 bg-white pb-[env(safe-area-inset-bottom)]">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 py-4 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-zinc-500">
-          <span>Plug AI · Self-Hosted Assistant</span>
+          <span>{strings.footer.brand}</span>
           <div className="flex items-center gap-4">
-            <span>Drafts and history stay in your browser</span>
+            <span>{strings.footer.privacy}</span>
             <InstallFooterButton
               isInstallable={isInstallable}
               isInstalled={isInstalled}
               platform={platform}
+              strings={strings.pwa}
               onInstall={install}
             />
           </div>
         </div>
       </footer>
 
-      <OfflineBanner isOnline={isOnline} />
+      <OfflineBanner isOnline={isOnline} message={strings.pwa.offline} />
     </div>
   );
 }

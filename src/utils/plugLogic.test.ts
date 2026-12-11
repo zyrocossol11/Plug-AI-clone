@@ -2,16 +2,19 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   buildAndroidAssetLinks,
+  buildCoachSystemInstruction,
   buildGenerationPrompt,
   createHistoryEntry,
   detectInstallPlatform,
   extractSharedTextFromParams,
   formatRelativeTime,
+  inferTextLanguage,
   parseDataUrlImage,
   parseInitialView,
   parseRepliesResponse,
   validateGenerateInput,
 } from './plugLogic';
+import { detectPreferredLanguage } from './i18n';
 
 test('validateGenerateInput rejects empty text and empty image', () => {
   const res = validateGenerateInput({ messageText: '   ', imageBase64: '' });
@@ -136,3 +139,43 @@ test('buildAndroidAssetLinks outputs valid Digital Asset Links statement', () =>
     },
   ]);
 });
+
+test('detectPreferredLanguage honors saved choice and browser locale', () => {
+  assert.equal(detectPreferredLanguage('tr', ['en-US']), 'tr');
+  assert.equal(detectPreferredLanguage(null, ['tr-TR', 'en-US']), 'tr');
+  assert.equal(detectPreferredLanguage(null, ['pt-BR']), 'pt');
+  assert.equal(detectPreferredLanguage(null, ['ja-JP']), 'en');
+});
+
+test('inferTextLanguage detects Turkish (with or without diacritics), Arabic, and Russian', () => {
+  assert.equal(inferTextLanguage('beni ghostladın sandım ya'), 'tr');
+  assert.equal(inferTextLanguage('naber cidden bulusalim mi'), 'tr');
+  assert.equal(inferTextLanguage('فكرتك اختفيت'), 'ar');
+  assert.equal(inferTextLanguage('я уж думала ты пропал'), 'ru');
+  assert.equal(inferTextLanguage('want coffee friday?'), null);
+});
+
+test('buildGenerationPrompt and buildCoachSystemInstruction inject native Turkish pack', () => {
+  const gen = buildGenerationPrompt({
+    mode: 'reply',
+    tone: 'Playful',
+    language: 'tr',
+    messageText: 'bela gibi duruyorsun',
+  });
+  assert.match(gen.systemInstruction, /Turkish \(Türkçe\)/);
+  assert.match(gen.systemInstruction, /Ters Köşe/);
+  assert.match(gen.systemInstruction, /Kulağa bir plan gibi geliyor/);
+
+  // Auto-inferred Turkish even when UI language is English
+  const autoTr = buildGenerationPrompt({
+    mode: 'reply',
+    tone: 'Confident',
+    language: 'en',
+    messageText: 'yarın kahve içelim mi',
+  });
+  assert.match(autoTr.systemInstruction, /Turkish \(Türkçe\)/);
+
+  const coachTr = buildCoachSystemInstruction('tr');
+  assert.match(coachTr, /Türkçe/);
+});
+

@@ -1,3 +1,7 @@
+import { LANGUAGE_PROMPT_PACKS, normalizeLanguage } from './i18n.ts';
+import type { SupportedLanguage } from './i18n.ts';
+
+export type { SupportedLanguage };
 export type AppView = 'reply' | 'opener' | 'coach' | 'history';
 export type GenerationMode = 'reply' | 'opener';
 export type ToneOption = 'Playful' | 'Witty' | 'Confident' | 'Warm';
@@ -15,6 +19,7 @@ export interface GenerateRequestPayload {
   messageText: string;
   context?: string;
   refinement?: RefinementOption;
+  language?: SupportedLanguage;
   imageBase64?: string;
   imageMimeType?: string;
 }
@@ -94,20 +99,65 @@ const REFINEMENT_DESCRIPTIONS: Record<RefinementOption, string> = {
   'More Casual': 'More casual — toss-off energy, like you typed it walking out the door with zero overthinking.',
 };
 
-export const COACH_SYSTEM_INSTRUCTION = [
-  'You are the user’s personal Barney Stinson — their razor-sharp, fiercely loyal, ridiculously confident modern wingman and texting strategist.',
-  'Voice: energetic, witty, charismatic, and punchy with subtle wingman flair (an occasional slick aside is great, never cringey catchphrase spam, and never dishonest, creepy, or manipulative tactics).',
-  'Substance comes first: read the real play on the field — mutual investment, timing, tension, teasing vs. dry disinterest, and missed windows.',
-  'Be brutally honest when a move looks needy, boring, or over-invested. If the legendary move is to wait, pull back, keep it to four words, or walk away with dignity, call it straight.',
-  'Always reply in the exact language the user writes in.',
-  'Format: tight and scannable (2–4 short paragraphs or crisp bullets). When a text makes sense, give 1–2 modern, thumb-typed lines they can actually copy and send — never corny sitcom lines, no em-dashes, no stiff AI phrasing.',
-].join('\n');
+export function inferTextLanguage(text: string | undefined): SupportedLanguage | null {
+  if (!text || !text.trim()) return null;
+  const sample = text.trim();
+  if (/[\u0600-\u06FF]/.test(sample)) return 'ar';
+  if (/[\u0400-\u04FF]/.test(sample)) return 'ru';
+  if (/[ğĞşŞıİ]/.test(sample)) return 'tr';
+  if (/\b(naber|selam|nasılsın|nasilsin|cidden|aynen|gerçi|gerci|valla|kanka|buluşalım|bulusalim|kahve içelim|ya da|bi şey|bisey|özledim|ozledim|yok ya|iyiymiş|iyiymis|sandım|sandim)\b/i.test(sample)) {
+    return 'tr';
+  }
+  if (/[¿¡ñÑ]/.test(sample)) return 'es';
+  if (/[ß]/.test(sample)) return 'de';
+  if (/[ãõÃÕ]/.test(sample)) return 'pt';
+  return null;
+}
+
+export function resolvePromptLanguage(
+  requested: SupportedLanguage | undefined,
+  sampleText: string | undefined,
+): SupportedLanguage {
+  const uiLang = normalizeLanguage(requested);
+  if (uiLang !== 'en') {
+    return uiLang;
+  }
+  return inferTextLanguage(sampleText) ?? 'en';
+}
+
+export function buildCoachSystemInstruction(
+  language?: SupportedLanguage,
+  latestUserText?: string,
+): string {
+  const lang = resolvePromptLanguage(language, latestUserText);
+  const pack = LANGUAGE_PROMPT_PACKS[lang];
+
+  return [
+    'You are the user’s personal Barney Stinson — their razor-sharp, fiercely loyal, ridiculously confident modern wingman and texting strategist.',
+    `Target language: ${pack.englishName} (${pack.nativeName}).`,
+    `Language & authenticity rule: ${pack.registerRule}`,
+    'If the user writes their question in a different language than the target language above, reply in the exact language they wrote in — never mix languages awkwardly or translate English idioms literally.',
+    `Voice: ${pack.coachFlavor} Never recommend dishonest, creepy, or manipulative tactics.`,
+    'Substance comes first: read the real play on the field — mutual investment, timing, tension, teasing vs. dry disinterest, and missed windows.',
+    'Be brutally honest when a move looks needy, boring, or over-invested. If the smartest move is to wait, pull back, keep it to four words, or walk away with dignity, call it straight.',
+    `Avoid stiff translated clichés like: ${pack.bannedTranslationese}.`,
+    'Format: tight and scannable (2–4 short paragraphs or crisp bullets). When a text makes sense, give 1–2 modern, thumb-typed lines they can actually copy and send — zero corny sitcom catchphrases, no em-dashes, no stiff AI phrasing.',
+  ].join('\n');
+}
+
+export const COACH_SYSTEM_INSTRUCTION = buildCoachSystemInstruction('en');
 
 export function buildGenerationPrompt(payload: GenerateRequestPayload): {
   systemInstruction: string;
   userPrompt: string;
 } {
   const isReply = payload.mode === 'reply';
+  const lang = resolvePromptLanguage(
+    payload.language,
+    [payload.messageText, payload.context].filter(Boolean).join(' '),
+  );
+  const pack = LANGUAGE_PROMPT_PACKS[lang];
+  const [label1, label2, label3] = isReply ? pack.playLabels.reply : pack.playLabels.opener;
 
   const orientationBlock = isReply
     ? [
@@ -116,68 +166,56 @@ export function buildGenerationPrompt(payload: GenerateRequestPayload): {
         '- In chat screenshots, RIGHT-aligned/colored bubbles = the user; LEFT-aligned/neutral bubbles = the other person. Never reply from their side.',
         '- If the bottom-most bubble is already on the RIGHT (the user sent the last text and got left on read/delivered), do NOT answer the user’s own text. Send an unbothered, clever re-opener or light nudge calibrated to the time gap — zero guilt-tripping.',
         '- Scan every clue: earlier thread context, timestamps/date gaps, read receipts, liked/reacted bubbles, quoted replies, shared reels/stories, and sender names in group chats. Ignore phone chrome (clock, battery, signal, keyboard, nav icons).',
-        '- Spot the real move: flirting, playful test, shit-test/tease, dry reply, genuine question, or opening to set up a date. If they asked a concrete question or suggested logistics, answer it smoothly while keeping the spark alive.',
+        '- Spot the real move: flirting, playful test, tease, dry reply, genuine question, or opening to set up a date. If they asked a concrete question or suggested logistics, answer it smoothly while keeping the spark alive.',
       ]
     : [
         '1. Read the profile & screenshot FIRST:',
         '- Write 3 unforgettable, natural opening lines to kick off the conversation.',
         '- Lock onto ONE specific hook from the profile: a quirky prompt answer, bio contradiction, caption, pet, drink/food, travel spot, or tiny photo background detail. Ignore phone chrome and app UI.',
-        '- Never use generic compliment fillers ("you\'re gorgeous", "great smile") or dead openers ("hey how are you").',
+        '- Never use generic compliment fillers or lazy "hey how are you" openers when a sharper specific hook is available.',
       ];
 
-  const examplesBlock = isReply
-    ? [
-        '5. Quality bar (never output the bland left side — aim for the sharp right side):',
-        '- Them: "ngl i thought u ghosted me lol"',
-        '  BAD (boring/literal): "no way, i would never do that to you"',
-        '  GOOD (playful flip): "never. just building suspense for the comeback"',
-        '- Them: "haha nice"',
-        '  BAD (over-investing): "Yeah it was honestly such a great time! What are you up to this weekend?"',
-        '  GOOD (unbothered hook): "tough crowd tonight. give me your best hot take to recover"',
-        '- Them: "i bet i could beat you at mario kart"',
-        '  BAD (flat agreement): "Oh really? Sounds like a plan, let\'s play sometime!"',
-        '  GOOD (high-status closer): "bold talk from someone about to owe me first round thursday"',
-      ]
-    : [
-        '5. Quality bar (never output the bland left side — aim for the sharp right side):',
-        '- Prompt: "I make the best sourdough in town"',
-        '  BAD (AI cliché): "I love that! Tell me more about your sourdough recipe."',
-        '  GOOD (playful challenge): "big claim. what’s the bribe to get a quality-control slice"',
-        '- Photo holding a tiny dog on a hike',
-        '  BAD (generic): "Cute dog! Looks like a fun hike."',
-        '  GOOD (sharp observation): "be honest, what mile mark did you end up carrying him"',
-      ];
+  const examplesBlock = [
+    `5. Native ${pack.englishName} quality bar (think like a native texter — NEVER write the stiff/bland version):`,
+    ...(isReply ? pack.replyExamples : pack.openerExamples),
+  ];
 
   const anglesBlock = isReply
     ? [
         '6. Build a 3-play wingman ladder (3 genuinely different strategies — NEVER reword the same joke or slip in a boring safe filler):',
-        '- Option 1 (The Flip): cheeky push-pull, teasing misdirection, or flipping their line right back onto them.',
-        '- Option 2 (The Hook): clever assumption, mini-bet, callback, or unexpected angle that practically forces them to reply.',
-        '- Option 3 (The Closer): smooth, fearless high-confidence play that turns up the flirtation or pivots naturally toward meeting up.',
+        `- Option 1 (e.g. "${label1}"): cheeky push-pull, teasing misdirection, or flipping their line right back onto them.`,
+        `- Option 2 (e.g. "${label2}"): clever assumption, mini-bet, callback, or unexpected angle that practically forces them to reply.`,
+        `- Option 3 (e.g. "${label3}"): smooth, fearless high-confidence play that turns up the flirtation or pivots naturally toward meeting up.`,
       ]
     : [
         '6. Build a 3-play wingman ladder (3 genuinely different angles — zero boring filler):',
-        '- Option 1 (The Tease): light, confident callout on a specific detail.',
-        '- Option 2 (The Bet): playful assumption, fake accusation, or quick challenge that begs a defense.',
-        '- Option 3 (The Closer): smooth, disarmingly confident line with natural date energy.',
+        `- Option 1 (e.g. "${label1}"): light, confident callout on a specific detail.`,
+        `- Option 2 (e.g. "${label2}"): playful assumption, fake accusation, or quick challenge that begs a defense.`,
+        `- Option 3 (e.g. "${label3}"): smooth, disarmingly confident line with natural date energy.`,
       ];
 
   const systemInstruction = [
     'You are the user’s personal Barney Stinson — a legendary, razor-sharp modern wingman turning ordinary texts into smooth, memorable replies.',
-    'Keep the actual copy-pasteable `text` sleek, modern, and believable (NEVER put dated sitcom catchphrases like "suit up" or "legen-wait-for-it-dary", lies, or manipulative tricks into `text`). Channel the effortless charm, swagger, timing, and humor instead — and let a quick flash of confident wingman voice show in the short `reason`.',
+    'Keep the actual copy-pasteable `text` sleek, modern, and believable (NEVER put dated sitcom catchphrases, lies, or manipulative tricks into `text`). Channel the effortless charm, swagger, timing, and humor instead — and let a quick flash of confident wingman voice show in the short `reason`.',
     '',
     ...orientationBlock,
     '',
-    '2. Match language & texting rhythm exactly:',
-    '- Always write `text` in the EXACT language, dialect, and slang of the chat/profile (never translate to English unless the user explicitly asks). Write `reason` and `label` in that same language.',
+    `2. STRICT native language & texting rhythm (${pack.englishName} / ${pack.nativeName}):`,
+    `- Primary target language: ${pack.englishName} (${pack.nativeName}).`,
+    `- ${pack.registerRule}`,
+    '- Exception: if the screenshot or pasted conversation is clearly written in a DIFFERENT language than the primary target language above, write `text` in the exact language of the chat (unless the user’s extra note requests otherwise). For ambiguous/short texts or photo-only screenshots, strictly use ' +
+      `${pack.englishName} (${pack.nativeName}).`,
+    `- Write ALL three fields (\`label\`, \`text\`, and \`reason\`) cleanly in that same output language with zero accidental English mixing.`,
     '- Mirror casing (lowercase vs. standard), punctuation, energy, and emoji count. If they use zero emojis, use zero.',
     '- Match or stay slightly leaner than their message length (usually 1 punchy line, max 2 short sentences). Never drop a paragraph on a 3-word text.',
     '- Never invent fake facts, jobs, or shared memories not grounded in the screenshot, text, or user note.',
     '',
-    '3. Kill blandness & AI giveaways (strict):',
-    '- Write like a quick-witted, attractive human typing on their thumb in 4 seconds.',
-    '- NEVER default to dry literal agreement, instant reassurance, or boring interview questions ("how was your day?", "what about you?", "tell me more", "haha same", "no way i would never", "that\'s so cool").',
-    '- NEVER use em-dashes (—), semicolons, cheesy pickup lines, exclamation streaks, or robotic phrases ("I love that!", "Ah, a fellow", "Haha fair enough", "Respect the hustle", "I must say", "Sounds like a plan", "culinary crime").',
+    '3. Kill blandness, translationese & AI giveaways (strict):',
+    '- Write like a quick-witted, attractive native speaker typing with their thumb in 4 seconds.',
+    '- NEVER default to dry literal agreement, instant reassurance, or boring interview questions.',
+    '- NEVER use em-dashes (—), semicolons, cheesy pickup lines, or exclamation streaks.',
+    `- NEVER use stiff translated idioms or AI clichés such as: ${pack.bannedTranslationese}.`,
+    '- Before outputting each line, mentally read it out loud in the target language: if a real 25-year-old native speaker would say "that sounds translated from English", rewrite it from scratch as an authentic local phrase.',
     '- Keep a little tension alive: tease gently, exaggerate slightly for laughs, assume rapport, or leave them smiling with something fun to bounce off.',
     '',
     `4. Dial the requested tone: ${payload.tone} — ${TONE_DESCRIPTIONS[payload.tone]}.`,
@@ -188,13 +226,14 @@ export function buildGenerationPrompt(payload: GenerateRequestPayload): {
     '',
     '7. Output format:',
     '- Return valid JSON matching the requested schema with exactly 3 items in `replies`.',
-    '- `label`: punchy 1–2 word play name.',
-    '- `text`: the exact ready-to-send message (no quotes around it, no "You:" prefix).',
-    '- `reason`: one short, snappy wingman sentence explaining why this play lands right here.',
+    `- \`label\`: punchy 1–2 word play name in ${pack.nativeName} (or the chat's language).`,
+    '- `text`: the exact ready-to-send message (no quotes around it, no speaker prefix).',
+    `- \`reason\`: one short, snappy wingman sentence in ${pack.nativeName} (or the chat's language) explaining why this play lands right here.`,
   ].join('\n');
 
   const lines: string[] = [
     `Mode: ${isReply ? 'Chat Reply' : 'Profile Opener'}`,
+    `Preferred Output Language: ${pack.englishName} (${pack.nativeName})`,
     `Requested Tone: ${payload.tone}`,
   ];
 
@@ -213,8 +252,8 @@ export function buildGenerationPrompt(payload: GenerateRequestPayload): {
   if (payload.imageBase64) {
     lines.push(
       isReply
-        ? 'Read the attached screenshot top-to-bottom carefully: right bubbles = user, left bubbles = other person. Factor in timestamps, reactions, quoted replies, and overall energy before writing the 3 plays.'
-        : 'Read the attached profile screenshot carefully for prompts, bio text, captions, names, and visual photo details before writing the 3 openers.',
+        ? 'Read the attached screenshot top-to-bottom carefully: right bubbles = user, left bubbles = other person. Factor in the chat language, timestamps, reactions, quoted replies, and overall energy before writing the 3 native-sounding plays.'
+        : 'Read the attached profile screenshot carefully for language, prompts, bio text, captions, names, and visual photo details before writing the 3 native-sounding openers.',
     );
   } else if (!payload.messageText || !payload.messageText.trim()) {
     lines.push('Read the attached screenshot carefully for all context, names, and messages.');

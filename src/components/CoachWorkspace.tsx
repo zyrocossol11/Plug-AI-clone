@@ -1,14 +1,19 @@
 import { useState } from 'react';
 import { Send, Trash2 } from 'lucide-react';
-import { COACH_STARTERS, readJsonResponse } from '../utils/plugLogic';
+import { readJsonResponse } from '../utils/plugLogic';
 import type { CoachMessage } from '../utils/plugLogic';
+import type { SupportedLanguage, UIStrings } from '../utils/i18n';
 
 interface CoachWorkspaceProps {
+  language: SupportedLanguage;
+  strings: UIStrings['coach'];
   messages: CoachMessage[];
   onMessagesChange: (messages: CoachMessage[]) => void;
 }
 
 export function CoachWorkspace({
+  language,
+  strings,
   messages,
   onMessagesChange,
 }: CoachWorkspaceProps) {
@@ -38,13 +43,14 @@ export function CoachWorkspace({
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          language,
           messages: nextMessages.map((m) => ({ role: m.role, text: m.text })),
         }),
       });
 
       const data = await readJsonResponse<{ reply?: string; error?: string }>(response);
       if (!response.ok || !data.reply) {
-        throw new Error(data.error || 'Could not get a response from Coach.');
+        throw new Error(data.error || strings.genericError);
       }
 
       const assistantMsg: CoachMessage = {
@@ -56,7 +62,7 @@ export function CoachWorkspace({
 
       onMessagesChange([...nextMessages, assistantMsg]);
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Something went wrong.');
+      setErrorMsg(err instanceof Error ? err.message : strings.genericError);
     } finally {
       setIsLoading(false);
     }
@@ -67,11 +73,9 @@ export function CoachWorkspace({
       <div className="flex items-start justify-between gap-4">
         <div className="space-y-1">
           <h1 className="text-2xl font-bold tracking-tight text-zinc-900">
-            Conversation Coach
+            {strings.heading}
           </h1>
-          <p className="text-sm text-zinc-600">
-            Ask for direct, practical advice on timing, next steps, or tricky messages.
-          </p>
+          <p className="text-sm text-zinc-600">{strings.subheading}</p>
         </div>
 
         {messages.length > 0 && (
@@ -84,7 +88,7 @@ export function CoachWorkspace({
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-zinc-200 bg-white text-xs font-medium text-zinc-600 hover:text-zinc-900 hover:border-zinc-300 transition-colors whitespace-nowrap shrink-0"
           >
             <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
-            Clear Chat
+            {strings.clearChat}
           </button>
         )}
       </div>
@@ -92,16 +96,14 @@ export function CoachWorkspace({
       <div className="bg-white border border-zinc-200 rounded-xl p-5 sm:p-6 space-y-5 min-h-[380px] flex flex-col justify-between">
         {messages.length === 0 ? (
           <div className="space-y-4 my-auto py-4">
-            <p className="text-sm text-zinc-600">
-              Start with a question below or type your own situation.
-            </p>
+            <p className="text-sm text-zinc-600">{strings.starterPrompt}</p>
             <div className="space-y-2">
-              {COACH_STARTERS.map((starter) => (
+              {strings.starters.map((starter) => (
                 <button
                   key={starter}
                   type="button"
                   onClick={() => sendQuestion(starter)}
-                  className="w-full text-left px-4 py-3 rounded-lg border border-zinc-200 bg-zinc-50/70 text-sm text-zinc-800 hover:bg-zinc-100 hover:border-zinc-300 transition-colors"
+                  className="w-full text-start px-4 py-3 rounded-lg border border-zinc-200 bg-zinc-50/70 text-sm text-zinc-800 hover:bg-zinc-100 hover:border-zinc-300 transition-colors"
                 >
                   {starter}
                 </button>
@@ -109,7 +111,7 @@ export function CoachWorkspace({
             </div>
           </div>
         ) : (
-          <div className="space-y-4 max-h-[460px] overflow-y-auto pr-1">
+          <div className="space-y-4 max-h-[460px] overflow-y-auto pe-1">
             {messages.map((msg) => (
               <div
                 key={msg.id}
@@ -132,7 +134,7 @@ export function CoachWorkspace({
             {isLoading && (
               <div className="flex justify-start">
                 <div className="rounded-xl px-4 py-3 text-sm bg-zinc-50 border border-zinc-200 text-zinc-500">
-                  Thinking...
+                  {strings.thinking}
                 </div>
               </div>
             )}
@@ -157,14 +159,14 @@ export function CoachWorkspace({
             className="flex items-center gap-2"
           >
             <label htmlFor="coach-input" className="sr-only">
-              Ask Plug AI Coach
+              {strings.inputLabel}
             </label>
             <input
               id="coach-input"
               type="text"
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              placeholder="Describe the situation or paste a dilemma..."
+              placeholder={strings.placeholder}
               className="flex-1 rounded-lg border border-zinc-200 bg-white px-3.5 py-2.5 text-sm text-zinc-900 placeholder:text-zinc-400 focus:border-zinc-900 focus:outline-none focus:ring-2 focus:ring-zinc-900/10"
             />
             <button
@@ -173,7 +175,7 @@ export function CoachWorkspace({
               className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-lg bg-zinc-900 text-white text-sm font-medium hover:bg-zinc-800 disabled:opacity-50 disabled:cursor-not-allowed transition-colors whitespace-nowrap shrink-0"
             >
               <Send className="w-4 h-4" aria-hidden="true" />
-              Send
+              {strings.send}
             </button>
           </form>
         </div>
