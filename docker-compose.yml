@@ -11,4 +11,6 @@ services:
       PORT: 3000
       GEMINI_API_KEY: ${GEMINI_API_KEY:?Set GEMINI_API_KEY in .env or your shell environment}
       GEMINI_MODEL: ${GEMINI_MODEL:-gemini-4-hydrogen}
+      ANDROID_PACKAGE_NAME: ${ANDROID_PACKAGE_NAME:-}
+      ANDROID_SHA256_FINGERPRINTS: ${ANDROID_SHA256_FINGERPRINTS:-}
     restart: unless-stopped

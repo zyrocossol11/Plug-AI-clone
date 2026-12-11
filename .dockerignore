@@ -8,5 +8,6 @@ build
 !.env.example
 .playwright-cli
 .aistudio
+.vercel
 *.log
 .DS_Store

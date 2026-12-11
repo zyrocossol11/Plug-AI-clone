@@ -1,10 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  buildAndroidAssetLinks,
   buildGenerationPrompt,
   createHistoryEntry,
+  detectInstallPlatform,
+  extractSharedTextFromParams,
   formatRelativeTime,
   parseDataUrlImage,
+  parseInitialView,
   parseRepliesResponse,
   validateGenerateInput,
 } from './plugLogic';
@@ -82,4 +86,53 @@ test('formatRelativeTime formats minutes, hours, and days cleanly', () => {
   assert.equal(formatRelativeTime(base - 5 * 60_000, base), '5m ago');
   assert.equal(formatRelativeTime(base - 3 * 3_600_000, base), '3h ago');
   assert.equal(formatRelativeTime(base - 2 * 86_400_000, base), '2d ago');
+});
+
+test('detectInstallPlatform distinguishes android, ios, and desktop', () => {
+  assert.equal(
+    detectInstallPlatform('Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36'),
+    'android',
+  );
+  assert.equal(
+    detectInstallPlatform('Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)'),
+    'ios',
+  );
+  assert.equal(
+    detectInstallPlatform('Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36'),
+    'desktop',
+  );
+});
+
+test('parseInitialView accepts valid launcher shortcut views only', () => {
+  assert.equal(parseInitialView('?view=opener'), 'opener');
+  assert.equal(parseInitialView('?view=coach'), 'coach');
+  assert.equal(parseInitialView('?view=unknown'), null);
+  assert.equal(parseInitialView(''), null);
+});
+
+test('extractSharedTextFromParams combines unique shared fields', () => {
+  assert.equal(extractSharedTextFromParams('?text=ignored'), '');
+  assert.equal(
+    extractSharedTextFromParams('?shared=1&text=Want+coffee+Friday%3F&url=https://example.com'),
+    'Want coffee Friday?\nhttps://example.com',
+  );
+  assert.equal(
+    extractSharedTextFromParams('?shared=1&text=Check+https://example.com&url=https://example.com'),
+    'Check https://example.com',
+  );
+});
+
+test('buildAndroidAssetLinks outputs valid Digital Asset Links statement', () => {
+  assert.deepEqual(buildAndroidAssetLinks(undefined, 'AA:BB'), []);
+  assert.deepEqual(buildAndroidAssetLinks('com.plug.app', '   '), []);
+  assert.deepEqual(buildAndroidAssetLinks(' com.plug.app ', 'AA:BB, CC:DD, '), [
+    {
+      relation: ['delegate_permission/common.handle_all_urls'],
+      target: {
+        namespace: 'android_app',
+        package_name: 'com.plug.app',
+        sha256_cert_fingerprints: ['AA:BB', 'CC:DD'],
+      },
+    },
+  ]);
 });

@@ -1,0 +1,321 @@
+import express from 'express';
+import { GoogleGenAI, Type } from '@google/genai';
+import {
+  buildAndroidAssetLinks,
+  buildGenerationPrompt,
+  parseRepliesResponse,
+  validateGenerateInput,
+} from '../utils/plugLogic.ts';
+import type { GenerateRequestPayload } from '../utils/plugLogic.ts';
+
+function getDefaultModel(): string {
+  return process.env.GEMINI_MODEL?.trim() || 'gemini-4-hydrogen';
+}
+
+function getGeminiClient(): GoogleGenAI {
+  const apiKey = process.env.GEMINI_API_KEY?.trim();
+  if (!apiKey || apiKey === 'MY_GEMINI_API_KEY') {
+    throw new Error('GEMINI_API_KEY is not configured on the server.');
+  }
+  return new GoogleGenAI({
+    apiKey,
+    httpOptions: {
+      headers: {
+        'User-Agent': 'aistudio-build',
+      },
+    },
+  });
+}
+
+function extractReadableErrorMessage(err: unknown): string {
+  const raw = err instanceof Error ? err.message : 'Unexpected server error.';
+  try {
+    const parsed = JSON.parse(raw) as { error?: { message?: string } };
+    if (parsed?.error?.message) {
+      return parsed.error.message;
+    }
+  } catch {
+    // Not JSON, fall back to raw message
+  }
+  return raw;
+}
+
+function getErrorStatusAndMessage(err: unknown): { status: number; message: string } {
+  const rawMessage = extractReadableErrorMessage(err);
+  const fullText = err instanceof Error ? err.message : rawMessage;
+
+  if (fullText.includes('GEMINI_API_KEY is not configured')) {
+    return { status: 500, message: rawMessage };
+  }
+  if (fullText.includes('429') || fullText.includes('RESOURCE_EXHAUSTED')) {
+    return { status: 429, message: 'Rate limit reached. Please wait a moment and try again.' };
+  }
+  if (fullText.includes('503') || fullText.includes('UNAVAILABLE')) {
+    return {
+      status: 429,
+      message: 'The AI service is temporarily busy. Please try again in a few seconds.',
+    };
+  }
+  if (fullText.includes('API_KEY_INVALID') || fullText.includes('PERMISSION_DENIED')) {
+    return { status: 401, message: 'Gemini API key is invalid or unauthorized.' };
+  }
+  return { status: 500, message: rawMessage };
+}
+
+function isTransientError(err: unknown): boolean {
+  const text = err instanceof Error ? err.message : String(err);
+  return (
+    text.includes('503') ||
+    text.includes('UNAVAILABLE') ||
+    text.includes('429') ||
+    text.includes('RESOURCE_EXHAUSTED') ||
+    text.includes('ETIMEDOUT') ||
+    text.includes('ECONNRESET')
+  );
+}
+
+async function generateWithRetry(
+  ai: GoogleGenAI,
+  params: Parameters<GoogleGenAI['models']['generateContent']>[0],
+) {
+  const delaysMs = [500, 1000, 1500];
+  let lastError: unknown;
+
+  for (let attempt = 0; attempt <= delaysMs.length; attempt += 1) {
+    const useFallbackModel =
+      attempt >= 2 &&
+      params.model === 'gemini-4-hydrogen' &&
+      !process.env.GEMINI_MODEL;
+    const attemptParams = useFallbackModel
+      ? { ...params, model: 'gemini-3.5-flash-lite' }
+      : params;
+
+    try {
+      return await ai.models.generateContent(attemptParams);
+    } catch (err) {
+      lastError = err;
+      if (attempt < delaysMs.length && isTransientError(err)) {
+        await new Promise((resolve) => setTimeout(resolve, delaysMs[attempt]));
+        continue;
+      }
+      throw err;
+    }
+  }
+
+  throw lastError;
+}
+
+export function createApp(): express.Express {
+  const app = express();
+  app.disable('x-powered-by');
+  app.use(express.json({ limit: '20mb' }));
+
+  app.use('/api', (_req, res, next) => {
+    res.setHeader('Cache-Control', 'no-store');
+    next();
+  });
+
+  app.get('/api/health', (_req, res) => {
+    res.json({
+      ok: true,
+      model: getDefaultModel(),
+      configured: Boolean(
+        process.env.GEMINI_API_KEY && process.env.GEMINI_API_KEY !== 'MY_GEMINI_API_KEY',
+      ),
+    });
+  });
+
+  app.get(['/.well-known/assetlinks.json', '/api/assetlinks'], (_req, res) => {
+    const links = buildAndroidAssetLinks(
+      process.env.ANDROID_PACKAGE_NAME,
+      process.env.ANDROID_SHA256_FINGERPRINTS,
+    );
+    if (links.length === 0) {
+      res.status(404).json([]);
+      return;
+    }
+    res.setHeader('Cache-Control', 'public, max-age=3600');
+    res.type('application/json').json(links);
+  });
+
+  app.post(['/share-target', '/api/share-target'], (_req, res) => {
+    res.redirect(303, '/');
+  });
+
+  app.post('/api/generate', async (req, res) => {
+    try {
+      const body = (req.body ?? {}) as Partial<GenerateRequestPayload>;
+      const mode = body.mode === 'opener' ? 'opener' : 'reply';
+      const tone = body.tone || 'Playful';
+      const messageText = typeof body.messageText === 'string' ? body.messageText : '';
+      const context = typeof body.context === 'string' ? body.context : '';
+      const refinement = body.refinement;
+      const imageBase64 = typeof body.imageBase64 === 'string' ? body.imageBase64 : undefined;
+      const imageMimeType = typeof body.imageMimeType === 'string' ? body.imageMimeType : 'image/png';
+
+      const validation = validateGenerateInput({ messageText, imageBase64 });
+      if (!validation.valid) {
+        res.status(400).json({ error: validation.error });
+        return;
+      }
+
+      const ai = getGeminiClient();
+      const { systemInstruction, userPrompt } = buildGenerationPrompt({
+        mode,
+        tone,
+        messageText,
+        context,
+        refinement,
+        imageBase64,
+        imageMimeType,
+      });
+
+      const parts: Array<
+        | { text: string }
+        | { inlineData: { mimeType: string; data: string } }
+      > = [];
+
+      if (imageBase64) {
+        parts.push({
+          inlineData: {
+            mimeType: imageMimeType,
+            data: imageBase64,
+          },
+        });
+      }
+      parts.push({ text: userPrompt });
+
+      const response = await generateWithRetry(ai, {
+        model: getDefaultModel(),
+        contents: { parts },
+        config: {
+          systemInstruction,
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: {
+              replies: {
+                type: Type.ARRAY,
+                items: {
+                  type: Type.OBJECT,
+                  properties: {
+                    label: {
+                      type: Type.STRING,
+                      description: 'Short 1-2 word style label for this option.',
+                    },
+                    text: {
+                      type: Type.STRING,
+                      description: 'The exact message the user can copy and send.',
+                    },
+                    reason: {
+                      type: Type.STRING,
+                      description: 'One concise sentence explaining why this option works.',
+                    },
+                  },
+                  required: ['label', 'text', 'reason'],
+                },
+              },
+            },
+            required: ['replies'],
+          },
+        },
+      });
+
+      const replies = parseRepliesResponse(response.text);
+      if (replies.length === 0) {
+        res.status(500).json({ error: 'Model returned no suggestions. Try adding more context.' });
+        return;
+      }
+
+      res.json({ replies });
+    } catch (err) {
+      const { status, message } = getErrorStatusAndMessage(err);
+      res.status(status).json({ error: message });
+    }
+  });
+
+  app.post('/api/coach', async (req, res) => {
+    try {
+      const body = (req.body ?? {}) as {
+        messages?: Array<{ role?: string; text?: string }>;
+      };
+
+      const history = Array.isArray(body.messages)
+        ? body.messages
+            .filter(
+              (m): m is { role: 'user' | 'assistant'; text: string } =>
+                (m.role === 'user' || m.role === 'assistant') &&
+                typeof m.text === 'string' &&
+                m.text.trim().length > 0,
+            )
+            .slice(-12)
+        : [];
+
+      if (history.length === 0) {
+        res.status(400).json({ error: 'Please enter a question for the coach.' });
+        return;
+      }
+
+      const ai = getGeminiClient();
+      const transcript = history
+        .map((m) => `${m.role === 'user' ? 'User' : 'Coach'}: ${m.text.trim()}`)
+        .join('\n\n');
+
+      const response = await generateWithRetry(ai, {
+        model: getDefaultModel(),
+        contents: `Conversation so far:\n${transcript}\n\nRespond as Plug AI Coach to the latest user message.`,
+        config: {
+          systemInstruction: [
+            'You are Plug AI Coach, a grounded, practical texting and dating advisor.',
+            'Give direct, empathetic, concrete advice in 2–4 short paragraphs or bullet points.',
+            'When helpful, include 1–2 example messages the user can send verbatim.',
+            'Avoid manipulative tactics, jargon, or generic fluff.',
+          ].join('\n'),
+        },
+      });
+
+      const reply = response.text?.trim();
+      if (!reply) {
+        res.status(500).json({ error: 'Coach returned an empty response. Please try again.' });
+        return;
+      }
+
+      res.json({ reply });
+    } catch (err) {
+      const { status, message } = getErrorStatusAndMessage(err);
+      res.status(status).json({ error: message });
+    }
+  });
+
+  app.use('/api', (_req, res) => {
+    res.status(404).json({ error: 'API endpoint not found.' });
+  });
+
+  app.use(
+    '/api',
+    (
+      err: { status?: number; type?: string; message?: string },
+      _req: express.Request,
+      res: express.Response,
+      _next: express.NextFunction,
+    ) => {
+      if (err?.type === 'entity.too.large') {
+        res.status(413).json({
+          error: 'Screenshot is too large. Please try a smaller or cropped image.',
+        });
+        return;
+      }
+      if (err?.type === 'entity.parse.failed') {
+        res.status(400).json({ error: 'Invalid request payload.' });
+        return;
+      }
+      const rawStatus = typeof err?.status === 'number' ? err.status : 500;
+      const safeStatus = [403, 502, 503, 504].includes(rawStatus) ? 500 : rawStatus;
+      res.status(safeStatus).json({
+        error: err?.message || 'Unexpected API error.',
+      });
+    },
+  );
+
+  return app;
+}

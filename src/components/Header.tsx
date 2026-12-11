@@ -21,7 +21,7 @@ export function Header({
   onNewDraft,
 }: HeaderProps) {
   return (
-    <header className="sticky top-0 z-20 bg-white/95 backdrop-blur-sm border-b border-zinc-200">
+    <header className="sticky top-0 z-20 bg-white/95 backdrop-blur-sm border-b border-zinc-200 pt-[env(safe-area-inset-top)]">
       <div className="max-w-5xl mx-auto px-4 sm:px-6 py-2.5 sm:py-0 sm:h-14 flex flex-wrap sm:flex-nowrap items-center justify-between gap-x-8 gap-y-2">
         <button
           type="button"

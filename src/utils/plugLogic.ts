@@ -282,8 +282,80 @@ export async function readJsonResponse<T>(response: Response): Promise<T> {
     if (response.status === 413) {
       throw new Error('Screenshot is too large. Please try a smaller image.');
     }
+    if (response.status === 504) {
+      throw new Error('The request timed out. Please try again.');
+    }
     throw new Error(
       `Server returned an unexpected response (HTTP ${response.status}). Please try again.`,
     );
   }
+}
+
+export type InstallPlatform = 'android' | 'ios' | 'desktop';
+
+export function detectInstallPlatform(userAgent: string): InstallPlatform {
+  const ua = userAgent.toLowerCase();
+  if (/iphone|ipad|ipod/.test(ua)) return 'ios';
+  if (/android/.test(ua)) return 'android';
+  return 'desktop';
+}
+
+export function parseInitialView(search: string): AppView | null {
+  const params = new URLSearchParams(search);
+  const view = params.get('view');
+  if (view === 'reply' || view === 'opener' || view === 'coach' || view === 'history') {
+    return view;
+  }
+  return null;
+}
+
+export function extractSharedTextFromParams(search: string): string {
+  const params = new URLSearchParams(search);
+  if (params.get('shared') !== '1') return '';
+  const parts = [params.get('title'), params.get('text'), params.get('url')]
+    .map((value) => (value ? value.trim() : ''))
+    .filter((value) => value.length > 0);
+
+  const unique: string[] = [];
+  for (const part of parts) {
+    if (!unique.some((existing) => existing.includes(part))) {
+      unique.push(part);
+    }
+  }
+  return unique.join('\n');
+}
+
+export interface AndroidAssetLinkStatement {
+  relation: string[];
+  target: {
+    namespace: 'android_app';
+    package_name: string;
+    sha256_cert_fingerprints: string[];
+  };
+}
+
+export function buildAndroidAssetLinks(
+  packageName: string | undefined,
+  sha256Fingerprints: string | undefined,
+): AndroidAssetLinkStatement[] {
+  const pkg = packageName?.trim() ?? '';
+  const fingerprints = (sha256Fingerprints ?? '')
+    .split(',')
+    .map((fp) => fp.trim())
+    .filter((fp) => fp.length > 0);
+
+  if (!pkg || fingerprints.length === 0) {
+    return [];
+  }
+
+  return [
+    {
+      relation: ['delegate_permission/common.handle_all_urls'],
+      target: {
+        namespace: 'android_app',
+        package_name: pkg,
+        sha256_cert_fingerprints: fingerprints,
+      },
+    },
+  ];
 }
