@@ -320,48 +320,64 @@ export function createApp(): express.Express {
               },
               overallScore: {
                 type: Type.NUMBER,
-                description: 'Realistic bell-curve rating from 1.0 to 10.0 with one decimal place (0 if refused).',
+                description:
+                  'Realistic bell-curve attractiveness rating of the PERSON (ignoring lighting, background, camera) from 1.0 to 10.0 with one decimal place (0 if refused).',
               },
               potentialScore: {
                 type: Type.NUMBER,
-                description: 'Achievable realistic ceiling with better grooming/style/lighting/angle (0 if refused).',
+                description:
+                  'Achievable realistic ceiling from personal grooming, hair, facial leanness, skincare, and expression upgrades ONLY (no photography tips; 0 if refused).',
               },
               tierLabel: {
                 type: Type.STRING,
-                description: 'Short 2-3 word honest tier label in the target language.',
+                description: 'Short 2-3 word honest attractiveness tier label in the target language.',
               },
               verdict: {
                 type: Type.STRING,
-                description: 'Short 2-4 word practical verdict in the target language.',
+                description:
+                  'Short 2-4 word verdict about the person (never about lighting, camera, or background) in the target language.',
               },
               firstImpression: {
                 type: Type.STRING,
-                description: '1-2 candid, grounded sentences describing the honest first impression in the target language.',
+                description:
+                  '1-2 candid sentences describing how attractive the person comes across at first glance in real life (no lighting/background critique) in the target language.',
               },
               categories: {
                 type: Type.OBJECT,
                 properties: {
-                  face: { type: Type.NUMBER },
-                  grooming: { type: Type.NUMBER },
-                  style: { type: Type.NUMBER },
-                  photo: { type: Type.NUMBER },
+                  harmony: {
+                    type: Type.NUMBER,
+                    description: 'Facial harmony, thirds/fifths balance, symmetry, bone structure, jawline, cheekbones, leanness.',
+                  },
+                  features: {
+                    type: Type.NUMBER,
+                    description: 'Eye area (shape, tilt, under-eye support, brow frame), nose proportion, lips/philtrum, teeth/smile.',
+                  },
+                  skinAndHair: {
+                    type: Type.NUMBER,
+                    description: 'Skin clarity/health, hair density/cut suitability, brow neatness, facial hair grooming.',
+                  },
+                  appeal: {
+                    type: Type.NUMBER,
+                    description: 'Vitality, rested look, expression warmth/confidence, and real-life attractiveness presence.',
+                  },
                 },
-                required: ['face', 'grooming', 'style', 'photo'],
+                required: ['harmony', 'features', 'skinAndHair', 'appeal'],
               },
               strengths: {
                 type: Type.ARRAY,
                 items: { type: Type.STRING },
-                description: '2-3 specific observable positives in the target language.',
+                description: '2-3 specific physical/grooming features of the PERSON that genuinely work well in the target language.',
               },
               drawbacks: {
                 type: Type.ARRAY,
                 items: { type: Type.STRING },
-                description: '2-3 specific observable flaws holding the score back in the target language.',
+                description: '2-3 specific facial, skin, hair, or grooming traits holding the score back (never lighting/background/camera) in the target language.',
               },
               upgrades: {
                 type: Type.ARRAY,
                 items: { type: Type.STRING },
-                description: '2-3 concrete highest-ROI upgrades in the target language.',
+                description: '2-3 highest-ROI personal appearance upgrades (haircut, facial hair, leanness, skincare, brows, expression — zero photo tips) in the target language.',
               },
               refusalReason: {
                 type: Type.STRING,

@@ -134,10 +134,10 @@ export function RaterWorkspace({
   };
 
   const categoryRows: Array<{ key: keyof PhotoRatingResult['categories']; label: string }> = [
-    { key: 'face', label: strings.categories.face },
-    { key: 'grooming', label: strings.categories.grooming },
-    { key: 'style', label: strings.categories.style },
-    { key: 'photo', label: strings.categories.photo },
+    { key: 'harmony', label: strings.categories.harmony },
+    { key: 'features', label: strings.categories.features },
+    { key: 'skinAndHair', label: strings.categories.skinAndHair },
+    { key: 'appeal', label: strings.categories.appeal },
   ];
 
   const potentialDelta =

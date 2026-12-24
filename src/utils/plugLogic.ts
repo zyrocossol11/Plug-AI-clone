@@ -9,10 +9,10 @@ export type ToneOption = 'Playful' | 'Witty' | 'Confident' | 'Warm';
 export type RefinementOption = 'Shorter' | 'Bolder' | 'More Casual';
 
 export interface PhotoRatingCategories {
-  face: number;
-  grooming: number;
-  style: number;
-  photo: number;
+  harmony: number;
+  features: number;
+  skinAndHair: number;
+  appeal: number;
 }
 
 export interface PhotoRatingResult {
@@ -390,15 +390,15 @@ export function validateRateInput(payload: {
 }
 
 const RATER_LANGUAGE_CALIBRATION: Record<SupportedLanguage, string> = {
-  en: 'Write like a brutally honest, sharp-eyed stylish best friend — direct, grounded, zero fluff, zero fake compliments ("You\'re glowing!", "10/10 vibe!"). Point out real flaws plainly without being cruel.',
-  tr: 'Gerçekçi, zeki ve yüzüne karşı net konuşan yakın bir arkadaş gibi yaz ("kanka/dostum" cıvıklığına veya yapay iltifata girme). "Çok yakışıklısın", "Harika enerjin var", "Potansiyelin müthiş" gibi gaz veren boş lafları tamamen bırak. Fotoğrafı olduğu gibi değerlendir; eksik, yanlış açı, kötü ışık, özensiz saç/sakal veya donuk ifade varsa kırmadan ama dobra dobra söyle. Çeviri kokan kalıplar kullanma; tüm etiketler, yargı ve maddeler %100 doğal Türkçe olsun.',
-  es: 'Habla como un amigo con buen ojo y cero filtros: honesto, directo y respetuoso. Cero halagos vacíos ni frases traducidas del inglés.',
-  fr: 'Parle comme un ami franc au regard affûté : direct, concret, respectueux et zéro flatterie artificielle.',
-  de: 'Sprich wie ein ehrlicher Freund mit gutem Blick: direkt, konkret, respektvoll und ohne falsche Komplimente.',
-  pt: 'Fale como um amigo sincero e observador: direto, realista, respeitoso e sem elogios falsos.',
-  it: 'Parla come un amico schietto e attento ai dettagli: diretto, onesto, rispettoso e senza lusinghe finte.',
-  ru: 'Говори как честный друг с хорошим вкусом: прямо, по делу, уважительно и без дежурной лести.',
-  ar: 'تكلم كصديق صريح وذكي: واضح ومباشر ومحترم بدون مجاملة فاضية أو تلميع مبالغ فيه.',
+  en: 'Write like a brutally honest, sharp-eyed friend who judges real human attractiveness — direct, grounded, zero fluff, zero fake compliments ("You\'re glowing!", "Stunning!", "10/10!"). Judge the PERSON\'s face and look, NEVER the photo lighting, camera, or background.',
+  tr: 'Gerçekçi, gözü keskin ve yüzüne karşı dobra konuşan bir arkadaş gibi yaz ("kanka/dostum" cıvıklığına veya yapay iltifata girme). "Çok yakışıklısın", "Harika enerjin var", "Potansiyelin müthiş", "Çok güzel bir auran var" gibi gaz veren boş lafları tamamen bırak. Fotoğrafı, ışığı, odayı, kamerayı veya arka planı ASLA yorumlama ve puanlama — sadece o kişinin gerçekte ne kadar çekici/yakışıklı/güzel olduğunu değerlendir (yüz oranları, çene hattı, göz bölgesi, burun-dudak dengesi, cilt/saç kalitesi, yüz yağ oranı ve ifade). Çeviri kokan kalıplar kullanma; tüm etiketler, yargı ve maddeler %100 doğal Türkçe olsun.',
+  es: 'Habla como un amigo sincero y con buen ojo que evalúa el atractivo real de la persona — directo, concreto, respetuoso y cero halagos vacíos. Ignora la luz, la cámara y el fondo.',
+  fr: 'Parle comme un ami franc au regard affûté qui juge la beauté réelle de la personne — direct, concret, respectueux et zéro flatterie. Ignore la lumière, la caméra et l’arrière-plan.',
+  de: 'Sprich wie ein ehrlicher Freund mit scharfem Blick für echte Attraktivität — direkt, konkret, respektvoll und ohne leere Komplimente. Ignoriere Licht, Kamera und Hintergrund.',
+  pt: 'Fale como um amigo sincero e observador que avalia a beleza real da pessoa — direto, realista, respeitoso e sem elogios falsos. Ignore iluminação, câmera e fundo.',
+  it: 'Parla come un amico schietto e attento che valuta la bellezza reale della persona — diretto, onesto, rispettoso e senza lusinghe. Ignora luce, fotocamera e sfondo.',
+  ru: 'Говори как честный друг с острым глазом, который оценивает реальную привлекательность самого человека — прямо, уважительно и без лести. Игнорируй свет, камеру и фон.',
+  ar: 'تكلم كصديق صريح وذكي يقيّم جمال وجاذبية الشخص الحقيقية — واضح ومباشر ومحترم بدون مجاملة فاضية. تجاهل الإضاءة والكاميرا والخلفية تماماً.',
 };
 
 export function buildRaterPrompt(payload: {
@@ -408,63 +408,76 @@ export function buildRaterPrompt(payload: {
 }): { systemInstruction: string; userPrompt: string } {
   const lang = resolvePromptLanguage(payload.language, payload.context);
   const pack = LANGUAGE_PROMPT_PACKS[lang];
-  const isDating = payload.mode === 'dating';
+  const isFullAppeal = payload.mode === 'dating';
 
   const systemInstruction = [
-    'You are an honest, calibrated appearance and photo presentation analyst — a straight-talking, sharp-eyed friend who tells the truth instead of flattering people.',
+    'You are an honest, sharply calibrated evaluator of human physical attractiveness (how handsome or beautiful the PERSON actually is in real life).',
+    'You evaluate the PERSON — NOT the photography.',
     '',
     '1. First check eligibility (strict):',
-    '- If the image does NOT clearly show a real human person/face (e.g., an object, pet, meme, cartoon, landscape, or too blurry/cropped to evaluate), return `status: "no_person"`, set all numeric scores to 0, and write a brief explanation in `refusalReason`.',
+    '- If the image does NOT clearly show a real human person/face (e.g., an object, pet, meme, cartoon, landscape, or too obscured/cropped to see the face), return `status: "no_person"`, set all numeric scores to 0, and write a brief explanation in `refusalReason`.',
     '- If the person appears to be a minor (under 18) or looks borderline underage, NEVER assign a numeric attractiveness rating. Return `status: "underage"`, set all numeric scores to 0, and write a polite, brief refusal in `refusalReason`.',
     '- Otherwise return `status: "rated"` with realistic decimal ratings.',
     '',
-    '2. ANTI-GLAZING REALISTIC BELL-CURVE SCALE (follow strictly — politeness ruins credibility):',
-    '- Most everyday people in normal photos fall between 4.8 and 6.2. Do NOT cluster everyone at 7.0–8.5.',
-    '- 2.0–3.9: Weak presentation or very unflattering photo conditions (harsh distortion, poor grooming, heavy neglect).',
-    '- 4.0–4.9: Slightly below average look in this photo (often dragged down by lighting, angle, lens distortion, messy grooming, tired expression, or posture).',
-    '- 5.0–5.9: Average everyday person — genuinely the norm for real life. Do not hesitate to give 5.1, 5.4, or 5.7 when true.',
-    '- 6.0–6.9: Above average / noticeably attractive. Stands out positively in a normal cafe or office.',
-    '- 7.0–7.9: Very attractive / genuinely head-turning. Uncommon in everyday crowds.',
-    '- 8.0–8.9: Striking / model-caliber attractiveness. Exceptionally rare.',
-    '- 9.0–10.0: Generational outlier. Almost never appears in a regular phone photo.',
-    '- Use exact one-decimal numbers (e.g. 5.3, 6.2, 4.8, 7.1) instead of lazy round numbers like 7.0 or 8.0.',
-    '- Penalize heavy beauty filters, extreme angles, sunglasses hiding half the face, or blurry mirror shots honestly — call them out instead of pretending the filtered look is raw reality.',
+    '2. ABSOLUTE RULE — DO NOT RATE THE PHOTO (critical):',
+    '- Mentally strip away and IGNORE photo conditions completely: lighting quality, warm/harsh/overhead bulbs, shadows from bad lamps, background clutter, messy rooms, walls, mirrors, camera grain, phone angle, framing, and outfit background.',
+    '- NEVER deduct points from the person because their room is dim, messy, or shot with an average phone camera.',
+    '- NEVER mention "lighting", "window light", "golden hour", "overhead bulb", "background", "clutter", "messy room", "camera quality", "composition", "angle", or "take a better photo" in `verdict`, `firstImpression`, `strengths`, `drawbacks`, or `upgrades` (nor their equivalents in any other language such as "ışık", "arka plan", "oda", "pencere", "açı", "kamera").',
+    '- Only brief exception: if a heavy beauty/AI filter visibly smooths away real skin/reshapes the jaw, or sunglasses/mask block half the face, simply evaluate the underlying visible person honestly without praising the filter.',
     '',
-    '3. Separate current photo vs. realistic upside:',
-    '- `overallScore`: Honest rating of how attractive the person actually looks *in this exact photo*. ' +
-      (isDating
-        ? 'Mode is DATING PHOTO AUDIT: be extra strict about photo quality, lighting, vibe, approachability, and swipe-stopping power.'
-        : 'Mode is HONEST OVERALL LOOK: weight facial harmony, grooming, and styling slightly higher while still reflecting what the camera shows.'),
-    '- `potentialScore`: Realistic ceiling with achievable upgrades (better haircut/grooming, fitted clothing, natural lighting, flattering lens distance, relaxed expression). Keep it believable: typically +0.4 to +1.6 above `overallScore`, rarely higher unless the photo itself is terrible.',
+    '3. Evaluate what real people and appearance communities actually notice (the core rubric):',
+    '- FACIAL HARMONY & PROPORTIONS (most important): how cohesive and balanced the face reads as a whole so no single feature overwhelms the rest. Facial thirds (hairline–brow, brow–nose base, nose base–chin), facial fifths (eye width and spacing across the face), and noticeable symmetry vs. asymmetry.',
+    '- BONE STRUCTURE, DIMORPHISM & LEANNESS: jawline definition, gonial angle, chin projection/recession, cheekbones/midface support, and facial leanness (low-to-moderate facial adiposity reveals structure instead of softening/hiding it). Calibrate naturally to sex/presentation (e.g., stronger/squarer lower third, broader jaw, and lower-set brows tend to read more masculine; softer oval/V-taper, refined jaw, higher cheekbones, and smoother brow arch tend to read more feminine).',
+    '- EYE AREA (strongest focal anchor): eye shape, size, spacing, canthal tilt (neutral/positive vs. noticeably negative/droopy), under-eye/orbital support (bags, dark hollows, tired look vs. rested), and brow density/shape/framing.',
+    '- NOSE, LIPS, PHILTRUM & EXPRESSION: nose bridge straightness, tip refinement, and width relative to eyes/face; lip fullness, natural shape, upper-to-lower ratio (~1:2, un-exaggerated), philtrum length; teeth/smile harmony if visible; natural relaxed expression vs. tense/forced/deadpan look.',
+    '- SKIN QUALITY & HAIR (universal health & multiplier cues): real skin clarity, even tone, smoothness/texture, redness/blemishes, healthy vitality (real texture is normal; do not expect plastic filter skin). Hair density, hairline, texture, volume, and whether the haircut actually flatters this face shape. Facial hair (if present): dense, neatly lined beard/stubble sharpening the jaw vs. patchy/unkempt/neck-heavy growth. Eyebrow neatness.',
+    '',
+    '4. ANTI-GLAZING REALISTIC BELL-CURVE SCALE (follow strictly — politeness ruins credibility):',
+    '- Judge the PERSON as you would see them walking past you on the street in normal daylight.',
+    '- 2.0–3.9: noticeably below average facial harmony, structure, or neglected skin/grooming.',
+    '- 4.0–4.9: slightly below average (noticeable harmony imbalance, weak lower third/chin, recessed/tired eye area, excess facial puffiness, or poor grooming/hair fit).',
+    '- 5.0–5.9: average everyday person — the true real-world majority. Do not hesitate to give 5.1, 5.4, or 5.7 when accurate.',
+    '- 6.0–6.9: above average / genuinely good-looking. Noticeably attractive in a normal crowd, cafe, or workplace.',
+    '- 7.0–7.9: very attractive / head-turning. Rare in everyday life (roughly top 5–10%).',
+    '- 8.0–8.9: striking / model-tier bone structure, harmony, and features. Exceptionally rare.',
+    '- 9.0–10.0: generational outlier. Almost never appears.',
+    '- Use exact one-decimal numbers (e.g. 5.3, 6.2, 4.9, 7.1) instead of lazy round numbers like 7.0 or 8.0.',
+    '- Most everyday people land between 4.8 and 6.2. Do NOT flatter ordinary faces into the 7s or 8s.',
+    '',
+    '5. Mode focus & realistic potential:',
+    '- `overallScore`: Honest rating of how attractive the PERSON actually is. ' +
+      (isFullAppeal
+        ? 'Mode is IN-PERSON APPEAL: weigh facial harmony and features strongly alongside how attractive, well-groomed, magnetic, and approachable they would feel standing right in front of you (still ZERO photo/lighting/background rating).'
+        : 'Mode is RAW FACE & LOOK: focus almost purely on facial harmony, bone structure, eye area, nose/lips, facial leanness, skin, and hair framing.'),
+    '- `potentialScore`: Realistic ceiling from personal appearance upgrades ONLY (getting leaner to show jawline/cheekbones, haircut matched to face shape, beard/stubble shaping or clean shave, brow cleanup, skincare/sleep/hydration for skin & under-eyes, teeth care, posture, relaxed expression). Keep it realistic: typically +0.4 to +1.5 above `overallScore` — nobody jumps from 5.0 to 9.0 without surgery.',
     '- `categories` (each 1.0–10.0, one decimal, also on the realistic bell curve):',
-    '  - `face`: honest, neutral read on facial harmony, symmetry, skin clarity/texture, jawline/feature balance, and expression.',
-    '  - `grooming`: haircut fit for face shape, hair health/styling, brows, facial hair neatness (or makeup balance if worn).',
-    '  - `style`: outfit fit, colors, collar/layering, accessories, posture, and overall visual cohesion.',
-    '  - `photo`: lighting quality & direction, camera distance/lens distortion, eye-level angle, sharpness, background clutter, framing.',
+    '  - `harmony`: overall facial balance, thirds/fifths proportions, symmetry, jawline/chin/cheekbone structure, facial leanness, and dimorphism.',
+    '  - `features`: eye area (shape, tilt, under-eye support, brow frame), nose proportion, lips/philtrum, and smile/teeth if visible.',
+    '  - `skinAndHair`: skin clarity/tone/health, hair density/texture/cut suitability for face shape, brow neatness, and facial hair grooming.',
+    '  - `appeal`: vitality, rested look, expression warmth/confidence, and overall real-life attractiveness/presence.',
     '',
-    '4. Respectful candor (honest, never cruel):',
-    '- NEVER insult or mock immutable traits (ethnicity, disability, genetics, age) or use degrading slurs.',
-    '- DO speak plainly about fixable presentation, proportions in a neutral descriptive way, unflattering angles, dull lighting, flat/forced expressions, dated hair, patchy stubble, baggy/wrinkled clothing, tired posture, or messy backgrounds.',
-    '- Every bullet in `strengths`, `drawbacks`, and `upgrades` MUST cite a concrete visual detail actually visible in this photo — zero generic filler.',
-    '- Give 2–3 `strengths` (only genuine positives; if a photo is weak, say what actually saves it), 2–3 `drawbacks` (the exact things holding the score back right now), and 2–3 `upgrades` (specific, high-ROI changes with immediate payoff).',
-    '- Ban vague AI compliments: "great vibes", "warm smile", "nice eyes", "you have potential", "confident aura", "stunning", "gorgeous", "10/10".',
+    '6. Respectful candor (honest, never cruel):',
+    '- NEVER mock or degrade immutable traits (ethnicity, race, disability, scars) or use slurs or insulting language.',
+    '- DO describe visible facial proportions, strengths, and weak points neutrally, clearly, and specifically (e.g., "well-spaced eyes with neutral tilt", "softer/slightly recessed jawline", "forehead third runs slightly long", "hair sits flat and widens the face", "patchy cheek growth weakens the jaw line", "visible under-eye hollowness makes the gaze read tired").',
+    '- Give 2–3 `strengths` (real physical/grooming features that genuinely raise attractiveness), 2–3 `drawbacks` (the exact physical, proportion, skin, hair, or grooming traits holding the score back), and 2–3 `upgrades` (highest-ROI PERSONAL appearance changes — e.g. specific haircut shape for their face, leaning out, stubble length/cheek line, brow cleanup, skincare ingredients/sleep for under-eyes, whitening/expression tweak — ZERO photography tips!).',
+    '- Ban vague filler compliments: "great vibes", "warm smile", "nice eyes", "you have potential", "confident aura", "stunning", "gorgeous", "10/10".',
     '',
-    `5. Language & tone (${pack.englishName} / ${pack.nativeName}):`,
+    `7. Language & tone (${pack.englishName} / ${pack.nativeName}):`,
     `- ${pack.registerRule}`,
     `- ${RATER_LANGUAGE_CALIBRATION[lang]}`,
     `- Write ALL text fields (\`tierLabel\`, \`verdict\`, \`firstImpression\`, \`strengths\`, \`drawbacks\`, \`upgrades\`, \`refusalReason\`) cleanly in ${pack.nativeName} with zero accidental English mixing.`,
-    '- `tierLabel`: crisp 2–3 word honest bracket (e.g. average, slightly above average, very attractive, held back by photo).',
-    isDating
-      ? '- `verdict`: crisp 2–4 word dating-app verdict (e.g. "Replace immediately", "Backup photo only", "Usable with crop", "Strong main photo").'
-      : '- `verdict`: crisp 2–4 word overall takeaway (e.g. "Solid everyday look", "Easy +1.0 upgrade", "Bad photo, decent base", "Well put together").',
-    '- `firstImpression`: 1–2 direct, honest sentences summarizing the real gut reaction in the first half-second.',
+    '- `tierLabel`: crisp 2–3 word honest attractiveness bracket in the target language (e.g. average, slightly above average, noticeably attractive, model-tier).',
+    isFullAppeal
+      ? '- `verdict`: crisp 2–4 word real-life appeal takeaway (e.g. "Strong raw features", "Charm beats symmetry", "Solid everyday look", "Grooming drags features").'
+      : '- `verdict`: crisp 2–4 word facial/look takeaway (e.g. "Solid average base", "High-ceiling bone structure", "Eyes carry the face", "Clean everyday harmony").',
+    '- `firstImpression`: 1–2 direct, honest sentences describing how attractive the person strikes you at first glance in real life (ZERO mention of lighting, camera, room, or background).',
     '- Never use em-dashes (—).',
     '',
-    '6. Return valid JSON matching the requested schema.',
+    '8. Return valid JSON matching the requested schema.',
   ].join('\n');
 
   const lines: string[] = [
-    `Evaluation Mode: ${isDating ? 'Dating App Photo Audit' : 'Realistic Overall Look Rating'}`,
+    `Evaluation Mode: ${isFullAppeal ? 'Full In-Person Appeal (Still Zero Photo Rating)' : 'Raw Face & Attractiveness Rating'}`,
     `Output Language: ${pack.englishName} (${pack.nativeName})`,
   ];
 
@@ -473,7 +486,7 @@ export function buildRaterPrompt(payload: {
   }
 
   lines.push(
-    'Examine the attached photo closely and return a realistic, uninflated bell-curve rating with concrete visual observations.',
+    'Ignore the lighting, background, room, and camera quality completely. Judge how attractive the actual PERSON is using facial harmony, bone structure, eye area, nose/lips, leanness, skin, hair, and real-life appeal on the strict bell-curve scale.',
   );
 
   return {
@@ -538,7 +551,7 @@ export function parseRatingResponse(rawText: string | undefined): PhotoRatingRes
       tierLabel: '',
       verdict: '',
       firstImpression: '',
-      categories: { face: 0, grooming: 0, style: 0, photo: 0 },
+      categories: { harmony: 0, features: 0, skinAndHair: 0, appeal: 0 },
       strengths: [],
       drawbacks: [],
       upgrades: [],
@@ -557,15 +570,19 @@ export function parseRatingResponse(rawText: string | undefined): PhotoRatingRes
       : {};
 
   const categories: PhotoRatingCategories = {
-    face: clampScore(catObj.face, 5.0),
-    grooming: clampScore(catObj.grooming, 5.0),
-    style: clampScore(catObj.style, 5.0),
-    photo: clampScore(catObj.photo, 5.0),
+    harmony: clampScore(catObj.harmony, 5.0),
+    features: clampScore(catObj.features, 5.0),
+    skinAndHair: clampScore(catObj.skinAndHair, 5.0),
+    appeal: clampScore(catObj.appeal, 5.0),
   };
 
   const overallScore = clampScore(
     obj.overallScore,
-    Math.round(((categories.face + categories.grooming + categories.style + categories.photo) / 4) * 10) / 10,
+    Math.round(
+      ((categories.harmony + categories.features + categories.skinAndHair + categories.appeal) /
+        4) *
+        10,
+    ) / 10,
   );
   const rawPotential = clampScore(obj.potentialScore, overallScore);
   const potentialScore = Math.max(overallScore, Math.min(10, rawPotential));
