@@ -14,7 +14,7 @@ import type { GenerateRequestPayload, RateRequestPayload } from '../utils/plugLo
 import { normalizeLanguage } from '../utils/i18n.ts';
 
 const FAST_DEFAULT_MODEL = 'gemini-3.5-flash-lite';
-const FALLBACK_MODEL = 'gemini-4-hydrogen';
+const RATER_PRIMARY_MODEL = 'gemini-4-hydrogen';
 
 let cachedClient: { apiKey: string; ai: GoogleGenAI } | null = null;
 
@@ -23,12 +23,37 @@ function getDefaultModel(): string {
 }
 
 function getRaterModel(): string {
-  return process.env.GEMINI_RATER_MODEL?.trim() || process.env.GEMINI_MODEL?.trim() || FALLBACK_MODEL;
+  return (
+    process.env.GEMINI_RATER_MODEL?.trim() ||
+    process.env.GEMINI_MODEL?.trim() ||
+    RATER_PRIMARY_MODEL
+  );
 }
 
-function getThinkingConfig(model: string): { thinkingLevel: ThinkingLevel } | undefined {
+export function buildModelFallbackChain(
+  primaryModel: string,
+  hasExplicitOverride: boolean,
+): string[] {
+  if (hasExplicitOverride) {
+    return [primaryModel, primaryModel];
+  }
+  if (primaryModel === RATER_PRIMARY_MODEL) {
+    return [RATER_PRIMARY_MODEL, FAST_DEFAULT_MODEL];
+  }
+  if (primaryModel === FAST_DEFAULT_MODEL) {
+    return [FAST_DEFAULT_MODEL, RATER_PRIMARY_MODEL];
+  }
+  return [primaryModel, FAST_DEFAULT_MODEL];
+}
+
+function getThinkingConfig(
+  model: string,
+  preferDeeperFallback = false,
+): { thinkingLevel: ThinkingLevel } | undefined {
   if (model.includes('flash-lite')) {
-    return { thinkingLevel: ThinkingLevel.MINIMAL };
+    return {
+      thinkingLevel: preferDeeperFallback ? ThinkingLevel.LOW : ThinkingLevel.MINIMAL,
+    };
   }
   if (model.startsWith('gemini-3') || model.startsWith('gemini-4')) {
     return { thinkingLevel: ThinkingLevel.LOW };
@@ -106,24 +131,22 @@ function isTransientError(err: unknown): boolean {
 async function generateWithRetry(
   ai: GoogleGenAI,
   params: Parameters<GoogleGenAI['models']['generateContent']>[0],
+  options?: { preferDeeperFallback?: boolean },
 ) {
-  const delaysMs = [250, 600];
+  const hasExplicitOverride = Boolean(
+    process.env.GEMINI_MODEL?.trim() || process.env.GEMINI_RATER_MODEL?.trim(),
+  );
+  const chain = buildModelFallbackChain(String(params.model), hasExplicitOverride);
+  const delaysMs = [150, 350];
   let lastError: unknown;
 
-  for (let attempt = 0; attempt <= delaysMs.length; attempt += 1) {
-    const canSwap = !process.env.GEMINI_MODEL?.trim() && !process.env.GEMINI_RATER_MODEL?.trim();
-    let model = String(params.model);
-    if (attempt >= 1 && canSwap) {
-      if (params.model === FAST_DEFAULT_MODEL) {
-        model = FALLBACK_MODEL;
-      } else if (params.model === FALLBACK_MODEL && attempt >= 2) {
-        model = FAST_DEFAULT_MODEL;
-      }
-    }
-    const thinkingConfig =
-      params.model === FALLBACK_MODEL && model === FAST_DEFAULT_MODEL
-        ? { thinkingLevel: ThinkingLevel.LOW }
-        : getThinkingConfig(model);
+  for (let attempt = 0; attempt < chain.length; attempt += 1) {
+    const model = chain[attempt];
+    const isFallback = attempt > 0;
+    const thinkingConfig = getThinkingConfig(
+      model,
+      Boolean(options?.preferDeeperFallback && isFallback),
+    );
     const attemptParams = {
       ...params,
       model,
@@ -137,8 +160,8 @@ async function generateWithRetry(
       return await ai.models.generateContent(attemptParams);
     } catch (err) {
       lastError = err;
-      if (attempt < delaysMs.length && isTransientError(err)) {
-        await new Promise((resolve) => setTimeout(resolve, delaysMs[attempt]));
+      if (attempt < chain.length - 1 && isTransientError(err)) {
+        await new Promise((resolve) => setTimeout(resolve, delaysMs[attempt] ?? 350));
         continue;
       }
       throw err;
@@ -304,23 +327,24 @@ export function createApp(): express.Express {
         language,
       });
 
-      const response = await generateWithRetry(ai, {
-        model: getRaterModel(),
-        contents: {
-          parts: [
-            {
-              inlineData: {
-                mimeType: imageMimeType,
-                data: imageBase64!,
+      const response = await generateWithRetry(
+        ai,
+        {
+          model: getRaterModel(),
+          contents: {
+            parts: [
+              {
+                inlineData: {
+                  mimeType: imageMimeType,
+                  data: imageBase64!,
+                },
               },
-            },
-            { text: userPrompt },
-          ],
-        },
-        config: {
-          systemInstruction,
-          temperature: 0.2,
-          responseMimeType: 'application/json',
+              { text: userPrompt },
+            ],
+          },
+          config: {
+            systemInstruction,
+            responseMimeType: 'application/json',
           responseSchema: {
             type: Type.OBJECT,
             properties: {
@@ -420,7 +444,9 @@ export function createApp(): express.Express {
             ],
           },
         },
-      });
+        },
+        { preferDeeperFallback: true },
+      );
 
       const rating = parseRatingResponse(response.text);
       res.json({ rating });
