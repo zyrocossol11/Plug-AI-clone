@@ -2,10 +2,40 @@ import { LANGUAGE_PROMPT_PACKS, normalizeLanguage } from './i18n.ts';
 import type { SupportedLanguage } from './i18n.ts';
 
 export type { SupportedLanguage };
-export type AppView = 'reply' | 'opener' | 'coach' | 'history';
+export type AppView = 'reply' | 'opener' | 'rater' | 'coach' | 'history';
 export type GenerationMode = 'reply' | 'opener';
+export type RaterMode = 'overall' | 'dating';
 export type ToneOption = 'Playful' | 'Witty' | 'Confident' | 'Warm';
 export type RefinementOption = 'Shorter' | 'Bolder' | 'More Casual';
+
+export interface PhotoRatingCategories {
+  face: number;
+  grooming: number;
+  style: number;
+  photo: number;
+}
+
+export interface PhotoRatingResult {
+  status: 'rated' | 'no_person' | 'underage';
+  overallScore: number;
+  potentialScore: number;
+  tierLabel: string;
+  verdict: string;
+  firstImpression: string;
+  categories: PhotoRatingCategories;
+  strengths: string[];
+  drawbacks: string[];
+  upgrades: string[];
+  refusalReason?: string;
+}
+
+export interface RateRequestPayload {
+  mode: RaterMode;
+  context?: string;
+  language?: SupportedLanguage;
+  imageBase64?: string;
+  imageMimeType?: string;
+}
 
 export interface ReplySuggestion {
   label: string;
@@ -339,6 +369,221 @@ export function parseDataUrlImage(dataUrl: string): {
   };
 }
 
+export function validateRateInput(payload: {
+  imageBase64?: string;
+  context?: string;
+}): { valid: boolean; error?: string } {
+  const hasImage = Boolean(payload.imageBase64 && payload.imageBase64.trim().length > 0);
+  if (!hasImage) {
+    return {
+      valid: false,
+      error: 'Upload a clear photo first.',
+    };
+  }
+  if (payload.context && payload.context.length > 600) {
+    return {
+      valid: false,
+      error: 'Note is too long. Please keep it under 600 characters.',
+    };
+  }
+  return { valid: true };
+}
+
+const RATER_LANGUAGE_CALIBRATION: Record<SupportedLanguage, string> = {
+  en: 'Write like a brutally honest, sharp-eyed stylish best friend — direct, grounded, zero fluff, zero fake compliments ("You\'re glowing!", "10/10 vibe!"). Point out real flaws plainly without being cruel.',
+  tr: 'Gerçekçi, zeki ve yüzüne karşı net konuşan yakın bir arkadaş gibi yaz ("kanka/dostum" cıvıklığına veya yapay iltifata girme). "Çok yakışıklısın", "Harika enerjin var", "Potansiyelin müthiş" gibi gaz veren boş lafları tamamen bırak. Fotoğrafı olduğu gibi değerlendir; eksik, yanlış açı, kötü ışık, özensiz saç/sakal veya donuk ifade varsa kırmadan ama dobra dobra söyle. Çeviri kokan kalıplar kullanma; tüm etiketler, yargı ve maddeler %100 doğal Türkçe olsun.',
+  es: 'Habla como un amigo con buen ojo y cero filtros: honesto, directo y respetuoso. Cero halagos vacíos ni frases traducidas del inglés.',
+  fr: 'Parle comme un ami franc au regard affûté : direct, concret, respectueux et zéro flatterie artificielle.',
+  de: 'Sprich wie ein ehrlicher Freund mit gutem Blick: direkt, konkret, respektvoll und ohne falsche Komplimente.',
+  pt: 'Fale como um amigo sincero e observador: direto, realista, respeitoso e sem elogios falsos.',
+  it: 'Parla come un amico schietto e attento ai dettagli: diretto, onesto, rispettoso e senza lusinghe finte.',
+  ru: 'Говори как честный друг с хорошим вкусом: прямо, по делу, уважительно и без дежурной лести.',
+  ar: 'تكلم كصديق صريح وذكي: واضح ومباشر ومحترم بدون مجاملة فاضية أو تلميع مبالغ فيه.',
+};
+
+export function buildRaterPrompt(payload: {
+  mode: RaterMode;
+  context?: string;
+  language?: SupportedLanguage;
+}): { systemInstruction: string; userPrompt: string } {
+  const lang = resolvePromptLanguage(payload.language, payload.context);
+  const pack = LANGUAGE_PROMPT_PACKS[lang];
+  const isDating = payload.mode === 'dating';
+
+  const systemInstruction = [
+    'You are an honest, calibrated appearance and photo presentation analyst — a straight-talking, sharp-eyed friend who tells the truth instead of flattering people.',
+    '',
+    '1. First check eligibility (strict):',
+    '- If the image does NOT clearly show a real human person/face (e.g., an object, pet, meme, cartoon, landscape, or too blurry/cropped to evaluate), return `status: "no_person"`, set all numeric scores to 0, and write a brief explanation in `refusalReason`.',
+    '- If the person appears to be a minor (under 18) or looks borderline underage, NEVER assign a numeric attractiveness rating. Return `status: "underage"`, set all numeric scores to 0, and write a polite, brief refusal in `refusalReason`.',
+    '- Otherwise return `status: "rated"` with realistic decimal ratings.',
+    '',
+    '2. ANTI-GLAZING REALISTIC BELL-CURVE SCALE (follow strictly — politeness ruins credibility):',
+    '- Most everyday people in normal photos fall between 4.8 and 6.2. Do NOT cluster everyone at 7.0–8.5.',
+    '- 2.0–3.9: Weak presentation or very unflattering photo conditions (harsh distortion, poor grooming, heavy neglect).',
+    '- 4.0–4.9: Slightly below average look in this photo (often dragged down by lighting, angle, lens distortion, messy grooming, tired expression, or posture).',
+    '- 5.0–5.9: Average everyday person — genuinely the norm for real life. Do not hesitate to give 5.1, 5.4, or 5.7 when true.',
+    '- 6.0–6.9: Above average / noticeably attractive. Stands out positively in a normal cafe or office.',
+    '- 7.0–7.9: Very attractive / genuinely head-turning. Uncommon in everyday crowds.',
+    '- 8.0–8.9: Striking / model-caliber attractiveness. Exceptionally rare.',
+    '- 9.0–10.0: Generational outlier. Almost never appears in a regular phone photo.',
+    '- Use exact one-decimal numbers (e.g. 5.3, 6.2, 4.8, 7.1) instead of lazy round numbers like 7.0 or 8.0.',
+    '- Penalize heavy beauty filters, extreme angles, sunglasses hiding half the face, or blurry mirror shots honestly — call them out instead of pretending the filtered look is raw reality.',
+    '',
+    '3. Separate current photo vs. realistic upside:',
+    '- `overallScore`: Honest rating of how attractive the person actually looks *in this exact photo*. ' +
+      (isDating
+        ? 'Mode is DATING PHOTO AUDIT: be extra strict about photo quality, lighting, vibe, approachability, and swipe-stopping power.'
+        : 'Mode is HONEST OVERALL LOOK: weight facial harmony, grooming, and styling slightly higher while still reflecting what the camera shows.'),
+    '- `potentialScore`: Realistic ceiling with achievable upgrades (better haircut/grooming, fitted clothing, natural lighting, flattering lens distance, relaxed expression). Keep it believable: typically +0.4 to +1.6 above `overallScore`, rarely higher unless the photo itself is terrible.',
+    '- `categories` (each 1.0–10.0, one decimal, also on the realistic bell curve):',
+    '  - `face`: honest, neutral read on facial harmony, symmetry, skin clarity/texture, jawline/feature balance, and expression.',
+    '  - `grooming`: haircut fit for face shape, hair health/styling, brows, facial hair neatness (or makeup balance if worn).',
+    '  - `style`: outfit fit, colors, collar/layering, accessories, posture, and overall visual cohesion.',
+    '  - `photo`: lighting quality & direction, camera distance/lens distortion, eye-level angle, sharpness, background clutter, framing.',
+    '',
+    '4. Respectful candor (honest, never cruel):',
+    '- NEVER insult or mock immutable traits (ethnicity, disability, genetics, age) or use degrading slurs.',
+    '- DO speak plainly about fixable presentation, proportions in a neutral descriptive way, unflattering angles, dull lighting, flat/forced expressions, dated hair, patchy stubble, baggy/wrinkled clothing, tired posture, or messy backgrounds.',
+    '- Every bullet in `strengths`, `drawbacks`, and `upgrades` MUST cite a concrete visual detail actually visible in this photo — zero generic filler.',
+    '- Give 2–3 `strengths` (only genuine positives; if a photo is weak, say what actually saves it), 2–3 `drawbacks` (the exact things holding the score back right now), and 2–3 `upgrades` (specific, high-ROI changes with immediate payoff).',
+    '- Ban vague AI compliments: "great vibes", "warm smile", "nice eyes", "you have potential", "confident aura", "stunning", "gorgeous", "10/10".',
+    '',
+    `5. Language & tone (${pack.englishName} / ${pack.nativeName}):`,
+    `- ${pack.registerRule}`,
+    `- ${RATER_LANGUAGE_CALIBRATION[lang]}`,
+    `- Write ALL text fields (\`tierLabel\`, \`verdict\`, \`firstImpression\`, \`strengths\`, \`drawbacks\`, \`upgrades\`, \`refusalReason\`) cleanly in ${pack.nativeName} with zero accidental English mixing.`,
+    '- `tierLabel`: crisp 2–3 word honest bracket (e.g. average, slightly above average, very attractive, held back by photo).',
+    isDating
+      ? '- `verdict`: crisp 2–4 word dating-app verdict (e.g. "Replace immediately", "Backup photo only", "Usable with crop", "Strong main photo").'
+      : '- `verdict`: crisp 2–4 word overall takeaway (e.g. "Solid everyday look", "Easy +1.0 upgrade", "Bad photo, decent base", "Well put together").',
+    '- `firstImpression`: 1–2 direct, honest sentences summarizing the real gut reaction in the first half-second.',
+    '- Never use em-dashes (—).',
+    '',
+    '6. Return valid JSON matching the requested schema.',
+  ].join('\n');
+
+  const lines: string[] = [
+    `Evaluation Mode: ${isDating ? 'Dating App Photo Audit' : 'Realistic Overall Look Rating'}`,
+    `Output Language: ${pack.englishName} (${pack.nativeName})`,
+  ];
+
+  if (payload.context && payload.context.trim()) {
+    lines.push(`Optional note from user: ${payload.context.trim()}`);
+  }
+
+  lines.push(
+    'Examine the attached photo closely and return a realistic, uninflated bell-curve rating with concrete visual observations.',
+  );
+
+  return {
+    systemInstruction,
+    userPrompt: lines.join('\n\n'),
+  };
+}
+
+function clampScore(value: unknown, fallback: number): number {
+  const num = typeof value === 'number' ? value : Number(value);
+  if (!Number.isFinite(num)) return fallback;
+  return Math.round(Math.min(10, Math.max(0, num)) * 10) / 10;
+}
+
+function cleanBulletList(value: unknown, limit = 3): string[] {
+  if (!Array.isArray(value)) return [];
+  return value
+    .filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
+    .map((item) => item.trim())
+    .slice(0, limit);
+}
+
+export function parseRatingResponse(rawText: string | undefined): PhotoRatingResult {
+  if (!rawText || !rawText.trim()) {
+    throw new Error('The AI returned an empty rating. Please try again.');
+  }
+
+  const trimmed = rawText.trim();
+  const fencedMatch = trimmed.match(/```(?:json)?\s*([\s\S]*?)```/i);
+  let candidate = (fencedMatch ? fencedMatch[1] : trimmed).trim();
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(candidate);
+  } catch {
+    const firstObj = candidate.indexOf('{');
+    const lastObj = candidate.lastIndexOf('}');
+    if (firstObj === -1 || lastObj <= firstObj) {
+      throw new Error('The AI returned an unreadable rating. Please try again.');
+    }
+    try {
+      parsed = JSON.parse(candidate.slice(firstObj, lastObj + 1));
+    } catch {
+      throw new Error('The AI returned an unreadable rating. Please try again.');
+    }
+  }
+
+  if (!parsed || typeof parsed !== 'object') {
+    throw new Error('Unexpected rating response format. Please try again.');
+  }
+
+  const obj = parsed as Record<string, unknown>;
+  const rawStatus = obj.status;
+  const status: PhotoRatingResult['status'] =
+    rawStatus === 'no_person' || rawStatus === 'underage' ? rawStatus : 'rated';
+
+  if (status !== 'rated') {
+    return {
+      status,
+      overallScore: 0,
+      potentialScore: 0,
+      tierLabel: '',
+      verdict: '',
+      firstImpression: '',
+      categories: { face: 0, grooming: 0, style: 0, photo: 0 },
+      strengths: [],
+      drawbacks: [],
+      upgrades: [],
+      refusalReason:
+        typeof obj.refusalReason === 'string' && obj.refusalReason.trim()
+          ? obj.refusalReason.trim()
+          : status === 'underage'
+            ? 'Cannot rate photos of minors.'
+            : 'No clear human face or person found in this photo.',
+    };
+  }
+
+  const catObj =
+    obj.categories && typeof obj.categories === 'object'
+      ? (obj.categories as Record<string, unknown>)
+      : {};
+
+  const categories: PhotoRatingCategories = {
+    face: clampScore(catObj.face, 5.0),
+    grooming: clampScore(catObj.grooming, 5.0),
+    style: clampScore(catObj.style, 5.0),
+    photo: clampScore(catObj.photo, 5.0),
+  };
+
+  const overallScore = clampScore(
+    obj.overallScore,
+    Math.round(((categories.face + categories.grooming + categories.style + categories.photo) / 4) * 10) / 10,
+  );
+  const rawPotential = clampScore(obj.potentialScore, overallScore);
+  const potentialScore = Math.max(overallScore, Math.min(10, rawPotential));
+
+  return {
+    status: 'rated',
+    overallScore,
+    potentialScore,
+    tierLabel: typeof obj.tierLabel === 'string' ? obj.tierLabel.trim() : '',
+    verdict: typeof obj.verdict === 'string' ? obj.verdict.trim() : '',
+    firstImpression: typeof obj.firstImpression === 'string' ? obj.firstImpression.trim() : '',
+    categories,
+    strengths: cleanBulletList(obj.strengths),
+    drawbacks: cleanBulletList(obj.drawbacks),
+    upgrades: cleanBulletList(obj.upgrades),
+  };
+}
+
 export function createHistoryEntry(params: {
   mode: GenerationMode;
   tone: ToneOption;
@@ -442,7 +687,13 @@ export function detectInstallPlatform(userAgent: string): InstallPlatform {
 export function parseInitialView(search: string): AppView | null {
   const params = new URLSearchParams(search);
   const view = params.get('view');
-  if (view === 'reply' || view === 'opener' || view === 'coach' || view === 'history') {
+  if (
+    view === 'reply' ||
+    view === 'opener' ||
+    view === 'rater' ||
+    view === 'coach' ||
+    view === 'history'
+  ) {
     return view;
   }
   return null;

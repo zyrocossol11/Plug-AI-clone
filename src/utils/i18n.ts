@@ -337,6 +337,7 @@ export interface UIStrings {
   nav: {
     reply: string;
     opener: string;
+    rater: string;
     coach: string;
     history: string;
     newDraft: string;
@@ -388,6 +389,46 @@ export interface UIStrings {
   samples: {
     reply: { text: string; context: string };
     opener: { text: string; context: string };
+  };
+  rater: {
+    heading: string;
+    subheading: string;
+    photoLabel: string;
+    remove: string;
+    removeAria: string;
+    photoAlt: string;
+    uploadTitle: string;
+    uploadHint: string;
+    modeLabel: string;
+    modeGroupAria: string;
+    modeOverall: string;
+    modeDating: string;
+    noteLabel: string;
+    notePlaceholder: string;
+    ratingBtn: string;
+    rateBtn: string;
+    analyzingStatus: string;
+    overallLabel: string;
+    potentialLabel: string;
+    outOfTen: string;
+    verdictLabel: string;
+    categoriesTitle: string;
+    categories: {
+      face: string;
+      grooming: string;
+      style: string;
+      photo: string;
+    };
+    strengthsTitle: string;
+    drawbacksTitle: string;
+    upgradesTitle: string;
+    rateAgainBtn: string;
+    emptyTitle: string;
+    emptyBody: string;
+    scaleNote: string;
+    noImageError: string;
+    genericError: string;
+    refusalTitle: string;
   };
   coach: {
     heading: string;
@@ -445,6 +486,7 @@ export const UI_STRINGS: Record<SupportedLanguage, UIStrings> = {
     nav: {
       reply: 'Reply',
       opener: 'Opener',
+      rater: 'Rater',
       coach: 'Coach',
       history: 'History',
       newDraft: 'New Draft',
@@ -516,6 +558,48 @@ export const UI_STRINGS: Record<SupportedLanguage, UIStrings> = {
         context: 'Reference the sourdough or Machu Picchu without being cheesy',
       },
     },
+    rater: {
+      heading: 'Realistic Photo Rater',
+      subheading:
+        'Upload a clear photo for an honest, uninflated rating and practical ways to level up your look.',
+      photoLabel: 'Photo',
+      remove: 'Remove',
+      removeAria: 'Remove photo',
+      photoAlt: 'Uploaded photo for rating',
+      uploadTitle: 'Upload or paste a photo',
+      uploadHint: 'Click to browse, drag and drop, or press Ctrl+V',
+      modeLabel: 'Rating focus',
+      modeGroupAria: 'Select rating mode',
+      modeOverall: 'Honest Look',
+      modeDating: 'Dating Photo',
+      noteLabel: 'Optional note',
+      notePlaceholder: 'e.g., Main profile photo?',
+      ratingBtn: 'Rating honestly...',
+      rateBtn: 'Rate Photo',
+      analyzingStatus: 'Checking lighting, styling, and overall look...',
+      overallLabel: 'Current rating',
+      potentialLabel: 'Realistic potential',
+      outOfTen: '/ 10',
+      verdictLabel: 'Takeaway',
+      categoriesTitle: 'Breakdown',
+      categories: {
+        face: 'Face & harmony',
+        grooming: 'Grooming & hair',
+        style: 'Style & vibe',
+        photo: 'Photo & lighting',
+      },
+      strengthsTitle: 'What works',
+      drawbacksTitle: 'What holds it back',
+      upgradesTitle: 'Fastest upgrades',
+      rateAgainBtn: 'Re-rate',
+      emptyTitle: 'Honest feedback, zero glazing',
+      emptyBody:
+        'Add a photo on the left. Most everyday photos land around 5 to 6.5 — you get the real score, why it landed there, and the exact fixes that actually move the needle.',
+      scaleNote: 'Realistic scale: 5.0 = average · 6.5 = noticeably attractive · 7.5+ = rare',
+      noImageError: 'Upload a clear photo first.',
+      genericError: 'Could not rate this photo.',
+      refusalTitle: 'Could not rate this photo',
+    },
     coach: {
       heading: 'Wingman Coach',
       subheading: 'Straight, sharp advice on timing, tension, next moves, and tricky texts.',
@@ -585,6 +669,7 @@ export const UI_STRINGS: Record<SupportedLanguage, UIStrings> = {
     nav: {
       reply: 'Yanıt',
       opener: 'Açılış',
+      rater: 'Puanla',
       coach: 'Koç',
       history: 'Geçmiş',
       newDraft: 'Yeni',
@@ -656,6 +741,48 @@ export const UI_STRINGS: Record<SupportedLanguage, UIStrings> = {
         context: 'Ekmek iddiasına klişeye kaçmadan takıl',
       },
     },
+    rater: {
+      heading: 'Gerçekçi Fotoğraf Puanlayıcı',
+      subheading:
+        'Boş iltifat yok. Net bir fotoğraf yükle, gerçekçi puanını ve görünüşünü yükseltecek somut adımları gör.',
+      photoLabel: 'Fotoğraf',
+      remove: 'Kaldır',
+      removeAria: 'Fotoğrafı kaldır',
+      photoAlt: 'Puanlama için yüklenen fotoğraf',
+      uploadTitle: 'Fotoğraf yükle veya yapıştır',
+      uploadHint: 'Seçmek için tıkla, sürükle bırak veya Ctrl+V yap',
+      modeLabel: 'Odak',
+      modeGroupAria: 'Puanlama modunu seç',
+      modeOverall: 'Genel Görünüş',
+      modeDating: 'Profil Fotoğrafı',
+      noteLabel: 'İsteğe bağlı not',
+      notePlaceholder: 'örn., Ana profil fotoğrafı olur mu?',
+      ratingBtn: 'İnceleniyor...',
+      rateBtn: 'Fotoğrafı Puanla',
+      analyzingStatus: 'Işık, açı, bakım ve genel duruş inceleniyor...',
+      overallLabel: 'Güncel puan',
+      potentialLabel: 'Gerçekçi tavan',
+      outOfTen: '/ 10',
+      verdictLabel: 'Özet karar',
+      categoriesTitle: 'Dağılım',
+      categories: {
+        face: 'Yüz ve uyum',
+        grooming: 'Bakım ve saç',
+        style: 'Tarz ve duruş',
+        photo: 'Fotoğraf ve ışık',
+      },
+      strengthsTitle: 'İyi çalışanlar',
+      drawbacksTitle: 'Aşağı çekenler',
+      upgradesTitle: 'En hızlı artıran hamleler',
+      rateAgainBtn: 'Yeniden Puanla',
+      emptyTitle: 'Gerçekçi yorum, sıfır yağlama',
+      emptyBody:
+        'Soldan bir fotoğraf ekle. Günlük fotoğrafların çoğu 5 ile 6.5 arasındadır — şişirilmemiş gerçek puanı, neyin düşürdüğünü ve neyin gerçekten fark yaratacağını gör.',
+      scaleNote: 'Gerçekçi ölçek: 5.0 = ortalama · 6.5 = dikkat çeken · 7.5+ = nadir',
+      noImageError: 'Önce net bir fotoğraf yükle.',
+      genericError: 'Bu fotoğraf puanlanamadı.',
+      refusalTitle: 'Bu fotoğraf puanlanamadı',
+    },
     coach: {
       heading: 'Kanat Adamı Koç',
       subheading: 'Zamanlama, denge, sonraki adım ve kafa karıştıran mesajlar için net taktikler.',
@@ -724,6 +851,7 @@ export const UI_STRINGS: Record<SupportedLanguage, UIStrings> = {
     nav: {
       reply: 'Responder',
       opener: 'Abridor',
+      rater: 'Puntuar',
       coach: 'Coach',
       history: 'Historial',
       newDraft: 'Nuevo',
@@ -781,6 +909,41 @@ export const UI_STRINGS: Record<SupportedLanguage, UIStrings> = {
         text: 'Perfil: "Dos verdades y una mentira: subí a Machu Picchu, hago la mejor tortilla de la ciudad y nunca me rompí un hueso."',
         context: 'Bromea con la tortilla sin sonar cursi',
       },
+    },
+    rater: {
+      heading: 'Evaluador realista',
+      subheading: 'Sube una foto clara para una nota honesta sin halagos falsos y mejoras concretas.',
+      photoLabel: 'Foto',
+      remove: 'Quitar',
+      removeAria: 'Quitar foto',
+      photoAlt: 'Foto subida para evaluar',
+      uploadTitle: 'Sube o pega una foto',
+      uploadHint: 'Haz clic, arrastra o pulsa Ctrl+V',
+      modeLabel: 'Enfoque',
+      modeGroupAria: 'Elegir modo',
+      modeOverall: 'Look honesto',
+      modeDating: 'Foto de perfil',
+      noteLabel: 'Nota opcional',
+      notePlaceholder: 'ej., Pensando en usarla como foto principal',
+      ratingBtn: 'Evaluando...',
+      rateBtn: 'Evaluar foto',
+      analyzingStatus: 'Revisando luz, ángulo, estilo y presencia...',
+      overallLabel: 'Nota actual',
+      potentialLabel: 'Potencial real',
+      outOfTen: '/ 10',
+      verdictLabel: 'Veredicto',
+      categoriesTitle: 'Desglose',
+      categories: { face: 'Rostro y armonía', grooming: 'Arreglo y pelo', style: 'Estilo y vibra', photo: 'Foto e iluminación' },
+      strengthsTitle: 'Lo que funciona',
+      drawbacksTitle: 'Lo que resta puntos',
+      upgradesTitle: 'Mejoras rápidas',
+      rateAgainBtn: 'Reevaluar',
+      emptyTitle: 'Feedback real, cero humo',
+      emptyBody: 'Añade una foto. La mayoría de fotos reales caen entre 5 y 6.5 — verás qué suma, qué resta y cómo subir nivel.',
+      scaleNote: 'Escala realista: 5.0 = promedio · 6.5 = atractivo · 7.5+ = raro',
+      noImageError: 'Sube una foto clara primero.',
+      genericError: 'No se pudo evaluar esta foto.',
+      refusalTitle: 'No se pudo evaluar',
     },
     coach: {
       heading: 'Coach Wingman',
@@ -848,6 +1011,7 @@ export const UI_STRINGS: Record<SupportedLanguage, UIStrings> = {
     nav: {
       reply: 'Réponse',
       opener: 'Accroche',
+      rater: 'Note',
       coach: 'Coach',
       history: 'Historique',
       newDraft: 'Nouveau',
@@ -905,6 +1069,41 @@ export const UI_STRINGS: Record<SupportedLanguage, UIStrings> = {
         text: 'Bio : "Je fais les meilleures crêpes de la ville et je bats tout le monde à Mario Kart."',
         context: 'Taquine sur les crêpes',
       },
+    },
+    rater: {
+      heading: 'Évaluateur réaliste',
+      subheading: 'Importe une photo nette pour une note honnête sans flatterie et des conseils concrets.',
+      photoLabel: 'Photo',
+      remove: 'Retirer',
+      removeAria: 'Retirer la photo',
+      photoAlt: 'Photo importée',
+      uploadTitle: 'Importer ou coller une photo',
+      uploadHint: 'Clique, glisse-dépose ou Ctrl+V',
+      modeLabel: 'Objectif',
+      modeGroupAria: 'Choisir le mode',
+      modeOverall: 'Look global',
+      modeDating: 'Photo profil',
+      noteLabel: 'Note optionnelle',
+      notePlaceholder: 'ex., Pour ma photo principale',
+      ratingBtn: 'Analyse...',
+      rateBtn: 'Noter la photo',
+      analyzingStatus: 'Analyse de la lumière, de l’angle et du style...',
+      overallLabel: 'Note actuelle',
+      potentialLabel: 'Potentiel réaliste',
+      outOfTen: '/ 10',
+      verdictLabel: 'Verdict',
+      categoriesTitle: 'Détail',
+      categories: { face: 'Visage & harmonie', grooming: 'Soin & coiffure', style: 'Style & allure', photo: 'Photo & lumière' },
+      strengthsTitle: 'Points forts',
+      drawbacksTitle: 'Ce qui pénalise',
+      upgradesTitle: 'Améliorations rapides',
+      rateAgainBtn: 'Renoter',
+      emptyTitle: 'Honnête, zéro flatterie',
+      emptyBody: 'Ajoute une photo. La plupart des photos du quotidien se situent entre 5 et 6.5.',
+      scaleNote: 'Échelle réaliste : 5.0 = moyenne · 6.5 = attirant · 7.5+ = rare',
+      noImageError: 'Importe d’abord une photo nette.',
+      genericError: 'Impossible de noter cette photo.',
+      refusalTitle: 'Évaluation impossible',
     },
     coach: {
       heading: 'Coach Wingman',
@@ -968,6 +1167,7 @@ export const UI_STRINGS: Record<SupportedLanguage, UIStrings> = {
     nav: {
       reply: 'Antwort',
       opener: 'Opener',
+      rater: 'Rating',
       coach: 'Coach',
       history: 'Verlauf',
       newDraft: 'Neu',
@@ -1025,6 +1225,41 @@ export const UI_STRINGS: Record<SupportedLanguage, UIStrings> = {
         text: 'Profil: "Ich backe das beste Sauerteigbrot der Stadt."',
         context: 'Spielerisch herausfordern',
       },
+    },
+    rater: {
+      heading: 'Realistischer Foto-Check',
+      subheading: 'Lade ein klares Foto hoch für eine ehrliche Bewertung ohne Schmeichelei und echte Tipps.',
+      photoLabel: 'Foto',
+      remove: 'Entfernen',
+      removeAria: 'Foto entfernen',
+      photoAlt: 'Hochgeladenes Foto',
+      uploadTitle: 'Foto hochladen oder einfügen',
+      uploadHint: 'Klicken, ziehen oder Strg+V',
+      modeLabel: 'Fokus',
+      modeGroupAria: 'Modus wählen',
+      modeOverall: 'Gesamtlook',
+      modeDating: 'Dating-Foto',
+      noteLabel: 'Optionale Notiz',
+      notePlaceholder: 'z. B. Überlege es als Hauptfoto zu nutzen',
+      ratingBtn: 'Wird bewertet...',
+      rateBtn: 'Foto bewerten',
+      analyzingStatus: 'Prüfe Licht, Winkel, Grooming und Wirkung...',
+      overallLabel: 'Aktuelle Note',
+      potentialLabel: 'Realistisches Potenzial',
+      outOfTen: '/ 10',
+      verdictLabel: 'Fazit',
+      categoriesTitle: 'Aufschlüsselung',
+      categories: { face: 'Gesicht & Harmonie', grooming: 'Pflege & Haare', style: 'Stil & Wirkung', photo: 'Foto & Licht' },
+      strengthsTitle: 'Was funktioniert',
+      drawbacksTitle: 'Was Punkte kostet',
+      upgradesTitle: 'Schnellste Upgrades',
+      rateAgainBtn: 'Neu bewerten',
+      emptyTitle: 'Ehrlich, ohne Schönreden',
+      emptyBody: 'Lade links ein Foto hoch. Die meisten Alltagsfotos liegen realistisch bei 5 bis 6.5.',
+      scaleNote: 'Realistische Skala: 5.0 = Durchschnitt · 6.5 = überdurchschnittlich · 7.5+ = selten',
+      noImageError: 'Bitte zuerst ein klares Foto hochladen.',
+      genericError: 'Foto konnte nicht bewertet werden.',
+      refusalTitle: 'Bewertung nicht möglich',
     },
     coach: {
       heading: 'Wingman Coach',
@@ -1088,6 +1323,7 @@ export const UI_STRINGS: Record<SupportedLanguage, UIStrings> = {
     nav: {
       reply: 'Resposta',
       opener: 'Abertura',
+      rater: 'Nota',
       coach: 'Coach',
       history: 'Histórico',
       newDraft: 'Novo',
@@ -1145,6 +1381,41 @@ export const UI_STRINGS: Record<SupportedLanguage, UIStrings> = {
         text: 'Bio: "Faço o melhor café da cidade."',
         context: 'Provocar de forma leve',
       },
+    },
+    rater: {
+      heading: 'Avaliador realista',
+      subheading: 'Envie uma foto nítida para uma nota sincera sem elogios falsos e melhorias práticas.',
+      photoLabel: 'Foto',
+      remove: 'Remover',
+      removeAria: 'Remover foto',
+      photoAlt: 'Foto enviada',
+      uploadTitle: 'Enviar ou colar foto',
+      uploadHint: 'Clique, arraste ou Ctrl+V',
+      modeLabel: 'Foco',
+      modeGroupAria: 'Escolher modo',
+      modeOverall: 'Visual geral',
+      modeDating: 'Foto de perfil',
+      noteLabel: 'Nota opcional',
+      notePlaceholder: 'ex., Pensando em usar como foto principal',
+      ratingBtn: 'Avaliando...',
+      rateBtn: 'Avaliar foto',
+      analyzingStatus: 'Analisando luz, ângulo, visual e estilo...',
+      overallLabel: 'Nota atual',
+      potentialLabel: 'Potencial real',
+      outOfTen: '/ 10',
+      verdictLabel: 'Veredito',
+      categoriesTitle: 'Detalhes',
+      categories: { face: 'Rosto e harmonia', grooming: 'Cuidados e cabelo', style: 'Estilo e postura', photo: 'Foto e luz' },
+      strengthsTitle: 'O que funciona',
+      drawbacksTitle: 'O que segura a nota',
+      upgradesTitle: 'Melhores ajustes',
+      rateAgainBtn: 'Reavaliar',
+      emptyTitle: 'Sinceridade sem puxar saco',
+      emptyBody: 'Adicione uma foto. A maioria das fotos comuns fica entre 5 e 6.5.',
+      scaleNote: 'Escala real: 5.0 = média · 6.5 = acima da média · 7.5+ = raro',
+      noImageError: 'Envie uma foto nítida primeiro.',
+      genericError: 'Não foi possível avaliar esta foto.',
+      refusalTitle: 'Não foi possível avaliar',
     },
     coach: {
       heading: 'Coach Wingman',
@@ -1208,6 +1479,7 @@ export const UI_STRINGS: Record<SupportedLanguage, UIStrings> = {
     nav: {
       reply: 'Risposta',
       opener: 'Apertura',
+      rater: 'Voto',
       coach: 'Coach',
       history: 'Cronologia',
       newDraft: 'Nuova',
@@ -1265,6 +1537,41 @@ export const UI_STRINGS: Record<SupportedLanguage, UIStrings> = {
         text: 'Bio: "Faccio il tiramisù più buono della città."',
         context: 'Sfida scherzosa sul tiramisù',
       },
+    },
+    rater: {
+      heading: 'Valutatore realista',
+      subheading: 'Carica una foto nitida per un voto onesto senza lusinghe finte e consigli concreti.',
+      photoLabel: 'Foto',
+      remove: 'Rimuovi',
+      removeAria: 'Rimuovi foto',
+      photoAlt: 'Foto caricata',
+      uploadTitle: 'Carica o incolla una foto',
+      uploadHint: 'Clicca, trascina o Ctrl+V',
+      modeLabel: 'Obiettivo',
+      modeGroupAria: 'Scegli modalità',
+      modeOverall: 'Look reale',
+      modeDating: 'Foto profilo',
+      noteLabel: 'Nota opzionale',
+      notePlaceholder: 'es., Vorrei usarla come foto principale',
+      ratingBtn: 'Valuto...',
+      rateBtn: 'Valuta foto',
+      analyzingStatus: 'Controllo luce, angolazione, cura e stile...',
+      overallLabel: 'Voto attuale',
+      potentialLabel: 'Potenziale reale',
+      outOfTen: '/ 10',
+      verdictLabel: 'Verdetto',
+      categoriesTitle: 'Dettagli',
+      categories: { face: 'Viso e armonia', grooming: 'Cura e capelli', style: 'Stile e presenza', photo: 'Foto e luce' },
+      strengthsTitle: 'Cosa funziona',
+      drawbacksTitle: 'Cosa frena il voto',
+      upgradesTitle: 'Miglioramenti rapidi',
+      rateAgainBtn: 'Rivaluta',
+      emptyTitle: 'Feedback vero, zero adulazioni',
+      emptyBody: 'Aggiungi una foto. La maggior parte delle foto reali cade tra 5 e 6.5.',
+      scaleNote: 'Scala reale: 5.0 = media · 6.5 = attraente · 7.5+ = raro',
+      noImageError: 'Carica prima una foto nitida.',
+      genericError: 'Impossibile valutare questa foto.',
+      refusalTitle: 'Valutazione non possibile',
     },
     coach: {
       heading: 'Coach Wingman',
@@ -1328,6 +1635,7 @@ export const UI_STRINGS: Record<SupportedLanguage, UIStrings> = {
     nav: {
       reply: 'Ответ',
       opener: 'Начало',
+      rater: 'Оценка',
       coach: 'Коуч',
       history: 'История',
       newDraft: 'Новый',
@@ -1385,6 +1693,41 @@ export const UI_STRINGS: Record<SupportedLanguage, UIStrings> = {
         text: 'Профиль: "Делаю лучший раф в городе."',
         context: 'Лёгкий подкол про дегустацию',
       },
+    },
+    rater: {
+      heading: 'Честная оценка фото',
+      subheading: 'Загрузи чёткое фото — получишь реалистичный балл без лести и понятные советы, что улучшить.',
+      photoLabel: 'Фото',
+      remove: 'Удалить',
+      removeAria: 'Удалить фото',
+      photoAlt: 'Загруженное фото',
+      uploadTitle: 'Загрузить или вставить фото',
+      uploadHint: 'Нажми, перетащи или Ctrl+V',
+      modeLabel: 'Режим',
+      modeGroupAria: 'Выбрать режим',
+      modeOverall: 'Общий вид',
+      modeDating: 'Для профиля',
+      noteLabel: 'Заметка (по желанию)',
+      notePlaceholder: 'напр., Думаю поставить главным фото',
+      ratingBtn: 'Оцениваю...',
+      rateBtn: 'Оценить фото',
+      analyzingStatus: 'Смотрю свет, ракурс, стиль и подачу...',
+      overallLabel: 'Текущий балл',
+      potentialLabel: 'Реальный потенциал',
+      outOfTen: '/ 10',
+      verdictLabel: 'Вердикт',
+      categoriesTitle: 'Разбор',
+      categories: { face: 'Лицо и гармония', grooming: 'Уход и причёска', style: 'Стиль и подача', photo: 'Фото и свет' },
+      strengthsTitle: 'Что работает',
+      drawbacksTitle: 'Что тянет вниз',
+      upgradesTitle: 'Быстрые улучшения',
+      rateAgainBtn: 'Переоценить',
+      emptyTitle: 'Честный разбор без лести',
+      emptyBody: 'Добавь фото слева. Большинство обычных фото попадают в диапазон 5–6.5.',
+      scaleNote: 'Реальная шкала: 5.0 = средний · 6.5 = выше среднего · 7.5+ = редкость',
+      noImageError: 'Сначала загрузи чёткое фото.',
+      genericError: 'Не удалось оценить фото.',
+      refusalTitle: 'Оценка невозможна',
     },
     coach: {
       heading: 'Коуч-вингман',
@@ -1448,6 +1791,7 @@ export const UI_STRINGS: Record<SupportedLanguage, UIStrings> = {
     nav: {
       reply: 'رد',
       opener: 'بداية',
+      rater: 'تقييم',
       coach: 'المدرب',
       history: 'السجل',
       newDraft: 'جديد',
@@ -1505,6 +1849,41 @@ export const UI_STRINGS: Record<SupportedLanguage, UIStrings> = {
         text: 'البروفايل: "أضبط قهوة بالمدينة عندي."',
         context: 'تعليق خفيف وفيه تحدي',
       },
+    },
+    rater: {
+      heading: 'تقييم واقعي للصورة',
+      subheading: 'ارفع صورة واضحة لتحصل على تقييم صريح بدون مجاملة مع نصائح عملية للتحسين.',
+      photoLabel: 'الصورة',
+      remove: 'حذف',
+      removeAria: 'حذف الصورة',
+      photoAlt: 'صورة مرفوعة للتقييم',
+      uploadTitle: 'ارفع أو الصق صورة',
+      uploadHint: 'اضغط للاختيار أو اسحب أو Ctrl+V',
+      modeLabel: 'التركيز',
+      modeGroupAria: 'اختر نوع التقييم',
+      modeOverall: 'المظهر العام',
+      modeDating: 'صورة بروفايل',
+      noteLabel: 'ملاحظة اختيارية',
+      notePlaceholder: 'مثال: أفكر أحطها صورة رئيسية',
+      ratingBtn: 'جاري التقييم...',
+      rateBtn: 'قيّم الصورة',
+      analyzingStatus: 'نراجع الإضاءة والزاوية والستايل...',
+      overallLabel: 'التقييم الحالي',
+      potentialLabel: 'الإمكانية الواقعية',
+      outOfTen: '/ 10',
+      verdictLabel: 'الخلاصة',
+      categoriesTitle: 'التفاصيل',
+      categories: { face: 'الوجه والتناسق', grooming: 'العناية والشعر', style: 'الستايل والحضور', photo: 'الصورة والإضاءة' },
+      strengthsTitle: 'نقاط القوة',
+      drawbacksTitle: 'ما يقلل التقييم',
+      upgradesTitle: 'أسرع التحسينات',
+      rateAgainBtn: 'أعد التقييم',
+      emptyTitle: 'صراحة تامة بدون مجاملة',
+      emptyBody: 'أضف صورة على اليمين. أغلب الصور اليومية تكون بين 5 و6.5.',
+      scaleNote: 'مقياس واقعي: 5.0 = متوسط · 6.5 = جذاب · 7.5+ = نادر',
+      noImageError: 'ارفع صورة واضحة أولاً.',
+      genericError: 'تعذّر تقييم الصورة.',
+      refusalTitle: 'تعذّر التقييم',
     },
     coach: {
       heading: 'المدرب الذكي',

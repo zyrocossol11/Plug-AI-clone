@@ -4,10 +4,13 @@ import {
   buildAndroidAssetLinks,
   buildCoachSystemInstruction,
   buildGenerationPrompt,
+  buildRaterPrompt,
+  parseRatingResponse,
   parseRepliesResponse,
   validateGenerateInput,
+  validateRateInput,
 } from '../utils/plugLogic.ts';
-import type { GenerateRequestPayload } from '../utils/plugLogic.ts';
+import type { GenerateRequestPayload, RateRequestPayload } from '../utils/plugLogic.ts';
 import { normalizeLanguage } from '../utils/i18n.ts';
 
 const FAST_DEFAULT_MODEL = 'gemini-3.5-flash-lite';
@@ -260,6 +263,129 @@ export function createApp(): express.Express {
       }
 
       res.json({ replies });
+    } catch (err) {
+      const { status, message } = getErrorStatusAndMessage(err);
+      res.status(status).json({ error: message });
+    }
+  });
+
+  app.post('/api/rate', async (req, res) => {
+    try {
+      const body = (req.body ?? {}) as Partial<RateRequestPayload>;
+      const mode = body.mode === 'dating' ? 'dating' : 'overall';
+      const context = typeof body.context === 'string' ? body.context : '';
+      const language =
+        typeof body.language === 'string' ? normalizeLanguage(body.language) : undefined;
+      const imageBase64 = typeof body.imageBase64 === 'string' ? body.imageBase64 : undefined;
+      const imageMimeType =
+        typeof body.imageMimeType === 'string' ? body.imageMimeType : 'image/jpeg';
+
+      const validation = validateRateInput({ imageBase64, context });
+      if (!validation.valid) {
+        res.status(400).json({ error: validation.error });
+        return;
+      }
+
+      const ai = getGeminiClient();
+      const { systemInstruction, userPrompt } = buildRaterPrompt({
+        mode,
+        context,
+        language,
+      });
+
+      const response = await generateWithRetry(ai, {
+        model: getDefaultModel(),
+        contents: {
+          parts: [
+            {
+              inlineData: {
+                mimeType: imageMimeType,
+                data: imageBase64!,
+              },
+            },
+            { text: userPrompt },
+          ],
+        },
+        config: {
+          systemInstruction,
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: {
+              status: {
+                type: Type.STRING,
+                enum: ['rated', 'no_person', 'underage'],
+                description:
+                  'Set to no_person if no clear human face/person is visible, underage if the person looks under 18, otherwise rated.',
+              },
+              overallScore: {
+                type: Type.NUMBER,
+                description: 'Realistic bell-curve rating from 1.0 to 10.0 with one decimal place (0 if refused).',
+              },
+              potentialScore: {
+                type: Type.NUMBER,
+                description: 'Achievable realistic ceiling with better grooming/style/lighting/angle (0 if refused).',
+              },
+              tierLabel: {
+                type: Type.STRING,
+                description: 'Short 2-3 word honest tier label in the target language.',
+              },
+              verdict: {
+                type: Type.STRING,
+                description: 'Short 2-4 word practical verdict in the target language.',
+              },
+              firstImpression: {
+                type: Type.STRING,
+                description: '1-2 candid, grounded sentences describing the honest first impression in the target language.',
+              },
+              categories: {
+                type: Type.OBJECT,
+                properties: {
+                  face: { type: Type.NUMBER },
+                  grooming: { type: Type.NUMBER },
+                  style: { type: Type.NUMBER },
+                  photo: { type: Type.NUMBER },
+                },
+                required: ['face', 'grooming', 'style', 'photo'],
+              },
+              strengths: {
+                type: Type.ARRAY,
+                items: { type: Type.STRING },
+                description: '2-3 specific observable positives in the target language.',
+              },
+              drawbacks: {
+                type: Type.ARRAY,
+                items: { type: Type.STRING },
+                description: '2-3 specific observable flaws holding the score back in the target language.',
+              },
+              upgrades: {
+                type: Type.ARRAY,
+                items: { type: Type.STRING },
+                description: '2-3 concrete highest-ROI upgrades in the target language.',
+              },
+              refusalReason: {
+                type: Type.STRING,
+                description: 'Brief explanation in the target language when status is not rated.',
+              },
+            },
+            required: [
+              'status',
+              'overallScore',
+              'potentialScore',
+              'tierLabel',
+              'verdict',
+              'firstImpression',
+              'categories',
+              'strengths',
+              'drawbacks',
+              'upgrades',
+            ],
+          },
+        },
+      });
+
+      const rating = parseRatingResponse(response.text);
+      res.json({ rating });
     } catch (err) {
       const { status, message } = getErrorStatusAndMessage(err);
       res.status(status).json({ error: message });

@@ -13,7 +13,7 @@ interface HeaderProps {
   onNewDraft: () => void;
 }
 
-const NAV_IDS: readonly AppView[] = ['reply', 'opener', 'coach', 'history'];
+const NAV_IDS: readonly AppView[] = ['reply', 'opener', 'rater', 'coach', 'history'];
 
 export function Header({
   activeView,

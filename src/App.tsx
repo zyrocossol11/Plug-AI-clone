@@ -3,6 +3,7 @@ import { CoachWorkspace } from './components/CoachWorkspace';
 import { GeneratorWorkspace } from './components/GeneratorWorkspace';
 import { Header } from './components/Header';
 import { HistoryView } from './components/HistoryView';
+import { RaterWorkspace } from './components/RaterWorkspace';
 import {
   InstallBanner,
   InstallFooterButton,
@@ -26,6 +27,8 @@ import type {
   CoachMessage,
   GenerationMode,
   HistoryEntry,
+  PhotoRatingResult,
+  RaterMode,
   ReplySuggestion,
   ToneOption,
 } from './utils/plugLogic';
@@ -77,6 +80,10 @@ export default function App() {
     opener: createEmptyDraft('Witty'),
   }));
   const [coachMessages, setCoachMessages] = useState<CoachMessage[]>([]);
+  const [raterMode, setRaterMode] = useState<RaterMode>('overall');
+  const [raterNote, setRaterNote] = useState('');
+  const [raterImage, setRaterImage] = useState<string | null>(null);
+  const [raterResult, setRaterResult] = useState<PhotoRatingResult | null>(null);
   const [language, setLanguage] = useState<SupportedLanguage>(() => {
     try {
       const saved = window.localStorage.getItem(LANGUAGE_STORAGE_KEY);
@@ -147,6 +154,12 @@ export default function App() {
   };
 
   const handleNewDraft = () => {
+    if (activeView === 'rater') {
+      setRaterImage(null);
+      setRaterNote('');
+      setRaterResult(null);
+      return;
+    }
     const targetMode: GenerationMode = activeView === 'opener' ? 'opener' : 'reply';
     updateDraft(targetMode, createEmptyDraft(drafts[targetMode].tone));
     if (activeView === 'history' || activeView === 'coach') {
@@ -216,6 +229,19 @@ export default function App() {
             onContextChange={(context) => updateDraft(activeMode, { context })}
             onImageChange={(imagePreview) => updateDraft(activeMode, { imagePreview })}
             onResults={(nextReplies) => handleResults(activeMode, nextReplies)}
+          />
+        ) : activeView === 'rater' ? (
+          <RaterWorkspace
+            language={language}
+            strings={strings.rater}
+            mode={raterMode}
+            note={raterNote}
+            imagePreview={raterImage}
+            result={raterResult}
+            onModeChange={setRaterMode}
+            onNoteChange={setRaterNote}
+            onImageChange={setRaterImage}
+            onResult={setRaterResult}
           />
         ) : activeView === 'coach' ? (
           <CoachWorkspace
