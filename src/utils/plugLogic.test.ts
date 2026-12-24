@@ -188,12 +188,14 @@ test('validateRateInput requires an image and bounds note length', () => {
   assert.equal(validateRateInput({ imageBase64: 'abc123', context: 'x'.repeat(601) }).valid, false);
 });
 
-test('buildRaterPrompt enforces person-only anti-photo-rating rubric and Turkish localization', () => {
+test('buildRaterPrompt enforces person-only anti-bias rubric and Turkish localization', () => {
   const tr = buildRaterPrompt({ mode: 'dating', language: 'tr', context: 'Gerçekçi yorum' });
-  assert.match(tr.systemInstruction, /ANTI-GLAZING REALISTIC BELL-CURVE SCALE/);
+  assert.match(tr.systemInstruction, /CALIBRATED PERCENTILE SCALE/);
+  assert.match(tr.systemInstruction, /TOP ~5%/);
+  assert.match(tr.systemInstruction, /MODEL-TYPES/);
   assert.match(tr.systemInstruction, /DO NOT RATE THE PHOTO/);
-  assert.match(tr.systemInstruction, /FACIAL HARMONY & PROPORTIONS/);
-  assert.match(tr.systemInstruction, /EYE AREA/);
+  assert.match(tr.systemInstruction, /CRITICAL ANTI-BIAS RULE/);
+  assert.match(tr.systemInstruction, /HARMONY & PROPORTIONS/);
   assert.match(tr.systemInstruction, /underage/);
   assert.match(tr.systemInstruction, /IN-PERSON APPEAL/);
   assert.match(tr.systemInstruction, /Türkçe/);

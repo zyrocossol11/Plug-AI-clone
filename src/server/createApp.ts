@@ -22,6 +22,10 @@ function getDefaultModel(): string {
   return process.env.GEMINI_MODEL?.trim() || FAST_DEFAULT_MODEL;
 }
 
+function getRaterModel(): string {
+  return process.env.GEMINI_RATER_MODEL?.trim() || process.env.GEMINI_MODEL?.trim() || FALLBACK_MODEL;
+}
+
 function getThinkingConfig(model: string): { thinkingLevel: ThinkingLevel } | undefined {
   if (model.includes('flash-lite')) {
     return { thinkingLevel: ThinkingLevel.MINIMAL };
@@ -294,7 +298,7 @@ export function createApp(): express.Express {
       });
 
       const response = await generateWithRetry(ai, {
-        model: getDefaultModel(),
+        model: getRaterModel(),
         contents: {
           parts: [
             {
@@ -308,6 +312,7 @@ export function createApp(): express.Express {
         },
         config: {
           systemInstruction,
+          temperature: 0.2,
           responseMimeType: 'application/json',
           responseSchema: {
             type: Type.OBJECT,
@@ -321,7 +326,7 @@ export function createApp(): express.Express {
               overallScore: {
                 type: Type.NUMBER,
                 description:
-                  'Realistic bell-curve attractiveness rating of the PERSON (ignoring lighting, background, camera) from 1.0 to 10.0 with one decimal place (0 if refused).',
+                  'Calibrated percentile rating of the PERSON independent of photo quality (5.0-5.9 average, 6.0-6.9 above average, 7.0-7.9 top 10%, 8.0-8.9 top 5%, 9.0-10.0 strictly model-tier only; 0 if refused).',
               },
               potentialScore: {
                 type: Type.NUMBER,
