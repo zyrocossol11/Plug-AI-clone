@@ -111,12 +111,19 @@ async function generateWithRetry(
   let lastError: unknown;
 
   for (let attempt = 0; attempt <= delaysMs.length; attempt += 1) {
-    const useFallbackModel =
-      attempt >= 1 &&
-      !process.env.GEMINI_MODEL?.trim() &&
-      params.model === FAST_DEFAULT_MODEL;
-    const model = useFallbackModel ? FALLBACK_MODEL : String(params.model);
-    const thinkingConfig = getThinkingConfig(model);
+    const canSwap = !process.env.GEMINI_MODEL?.trim() && !process.env.GEMINI_RATER_MODEL?.trim();
+    let model = String(params.model);
+    if (attempt >= 1 && canSwap) {
+      if (params.model === FAST_DEFAULT_MODEL) {
+        model = FALLBACK_MODEL;
+      } else if (params.model === FALLBACK_MODEL && attempt >= 2) {
+        model = FAST_DEFAULT_MODEL;
+      }
+    }
+    const thinkingConfig =
+      params.model === FALLBACK_MODEL && model === FAST_DEFAULT_MODEL
+        ? { thinkingLevel: ThinkingLevel.LOW }
+        : getThinkingConfig(model);
     const attemptParams = {
       ...params,
       model,
@@ -323,15 +330,20 @@ export function createApp(): express.Express {
                 description:
                   'Set to no_person if no clear human face/person is visible, underage if the person looks under 18, otherwise rated.',
               },
+              bodyVisible: {
+                type: Type.BOOLEAN,
+                description:
+                  'True when shoulders/torso/arms/waist/hips/legs are clearly visible enough to rate physique; false on close-up face-only headshots.',
+              },
               overallScore: {
                 type: Type.NUMBER,
                 description:
-                  'Calibrated percentile rating of the PERSON independent of photo quality (5.0-5.9 average, 6.0-6.9 above average, 7.0-7.9 top 10%, 8.0-8.9 top 5%, 9.0-10.0 strictly model-tier only; 0 if refused).',
+                  'Calibrated percentile rating of the WHOLE visible person (face + visible body) independent of photo quality (5.0-5.9 average, 6.0-6.9 above average, 7.0-7.9 top 10%, 8.0-8.9 top 5%, 9.0-10.0 strictly model-tier only; 0 if refused).',
               },
               potentialScore: {
                 type: Type.NUMBER,
                 description:
-                  'Achievable realistic ceiling from personal grooming, hair, facial leanness, skincare, and expression upgrades ONLY (no photography tips; 0 if refused).',
+                  'Achievable realistic ceiling from personal grooming, hair, posture, fitness/tone, body recomp, skincare, and expression upgrades ONLY (no photography tips; 0 if refused).',
               },
               tierLabel: {
                 type: Type.STRING,
@@ -345,44 +357,48 @@ export function createApp(): express.Express {
               firstImpression: {
                 type: Type.STRING,
                 description:
-                  '1-2 candid sentences describing how attractive the person comes across at first glance in real life (no lighting/background critique) in the target language.',
+                  '1-2 candid sentences describing how attractive the person comes across overall in real life across face and visible body (no lighting/background critique) in the target language.',
               },
               categories: {
                 type: Type.OBJECT,
                 properties: {
                   harmony: {
                     type: Type.NUMBER,
-                    description: 'Facial harmony, thirds/fifths balance, symmetry, bone structure, jawline, cheekbones, leanness.',
+                    description: 'Facial harmony, thirds/fifths balance, symmetry, natural bone structure/contours, dimorphism.',
                   },
                   features: {
                     type: Type.NUMBER,
-                    description: 'Eye area (shape, tilt, under-eye support, brow frame), nose proportion, lips/philtrum, teeth/smile.',
+                    description: 'Eye area (expressiveness, harmony, rested look, brow frame), nose proportion, lips/philtrum, teeth/smile.',
                   },
                   skinAndHair: {
                     type: Type.NUMBER,
                     description: 'Skin clarity/health, hair density/cut suitability, brow neatness, facial hair grooming.',
                   },
+                  body: {
+                    type: Type.NUMBER,
+                    description: 'Visible physique proportions, tone/leanness, V-taper/forearms (men) or waist-to-hip/fit-curves (women), and posture. Set to 0 if bodyVisible is false.',
+                  },
                   appeal: {
                     type: Type.NUMBER,
-                    description: 'Vitality, rested look, expression warmth/confidence, and real-life attractiveness presence.',
+                    description: 'Vitality, expression warmth/confidence, grooming polish, and real-life attractiveness presence.',
                   },
                 },
-                required: ['harmony', 'features', 'skinAndHair', 'appeal'],
+                required: ['harmony', 'features', 'skinAndHair', 'body', 'appeal'],
               },
               strengths: {
                 type: Type.ARRAY,
                 items: { type: Type.STRING },
-                description: '2-3 specific physical/grooming features of the PERSON that genuinely work well in the target language.',
+                description: '2-3 specific face and visible body/posture features of the PERSON that genuinely work well in the target language.',
               },
               drawbacks: {
                 type: Type.ARRAY,
                 items: { type: Type.STRING },
-                description: '2-3 specific facial, skin, hair, or grooming traits holding the score back (never lighting/background/camera) in the target language.',
+                description: '2-3 specific facial, grooming, posture, or visible physique traits holding the score back (never lighting/background/camera) in the target language.',
               },
               upgrades: {
                 type: Type.ARRAY,
                 items: { type: Type.STRING },
-                description: '2-3 highest-ROI personal appearance upgrades (haircut, facial hair, leanness, skincare, brows, expression — zero photo tips) in the target language.',
+                description: '2-3 highest-ROI personal appearance and fitness upgrades (haircut, brows/beard, posture, training, healthy recomp, skincare — zero photo tips) in the target language.',
               },
               refusalReason: {
                 type: Type.STRING,
@@ -391,6 +407,7 @@ export function createApp(): express.Express {
             },
             required: [
               'status',
+              'bodyVisible',
               'overallScore',
               'potentialScore',
               'tierLabel',

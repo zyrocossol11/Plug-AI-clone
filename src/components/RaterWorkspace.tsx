@@ -133,11 +133,20 @@ export function RaterWorkspace({
     }
   };
 
-  const categoryRows: Array<{ key: keyof PhotoRatingResult['categories']; label: string }> = [
+  const categoryRows: Array<{
+    key: keyof PhotoRatingResult['categories'];
+    label: string;
+    hidden?: boolean;
+  }> = [
     { key: 'harmony', label: strings.categories.harmony },
     { key: 'features', label: strings.categories.features },
     { key: 'skinAndHair', label: strings.categories.skinAndHair },
     { key: 'appeal', label: strings.categories.appeal },
+    {
+      key: 'body',
+      label: strings.categories.body,
+      hidden: Boolean(result && !result.bodyVisible),
+    },
   ];
 
   const potentialDelta =
@@ -394,22 +403,31 @@ export function RaterWorkspace({
                   {strings.categoriesTitle}
                 </h2>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-3">
-                  {categoryRows.map(({ key, label }) => {
+                  {categoryRows.map(({ key, label, hidden }) => {
                     const value = result.categories[key];
                     const widthPct = `${Math.max(4, Math.min(100, value * 10))}%`;
+                    const spanFull = key === 'body';
                     return (
-                      <div key={key} className="space-y-1.5">
+                      <div key={key} className={`space-y-1.5 ${spanFull ? 'sm:col-span-2' : ''}`}>
                         <div className="flex items-center justify-between text-xs">
                           <span className="font-medium text-zinc-700">{label}</span>
-                          <span className="font-semibold text-zinc-900 tabular-nums">
-                            {value.toFixed(1)}
-                          </span>
+                          {hidden ? (
+                            <span className="text-[11px] font-medium text-zinc-400">
+                              {strings.bodyNotVisible}
+                            </span>
+                          ) : (
+                            <span className="font-semibold text-zinc-900 tabular-nums">
+                              {value.toFixed(1)}
+                            </span>
+                          )}
                         </div>
                         <div className="h-1.5 w-full rounded-full bg-zinc-100 overflow-hidden">
-                          <div
-                            className={`h-full rounded-full transition-all duration-300 ${getScoreBarColor(value)}`}
-                            style={{ width: widthPct }}
-                          />
+                          {!hidden && (
+                            <div
+                              className={`h-full rounded-full transition-all duration-300 ${getScoreBarColor(value)}`}
+                              style={{ width: widthPct }}
+                            />
+                          )}
                         </div>
                       </div>
                     );

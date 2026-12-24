@@ -188,34 +188,42 @@ test('validateRateInput requires an image and bounds note length', () => {
   assert.equal(validateRateInput({ imageBase64: 'abc123', context: 'x'.repeat(601) }).valid, false);
 });
 
-test('buildRaterPrompt enforces person-only anti-bias rubric and Turkish localization', () => {
+test('buildRaterPrompt enforces person-only anti-bias face+body rubric and Turkish localization', () => {
   const tr = buildRaterPrompt({ mode: 'dating', language: 'tr', context: 'Gerçekçi yorum' });
   assert.match(tr.systemInstruction, /CALIBRATED PERCENTILE SCALE/);
   assert.match(tr.systemInstruction, /TOP ~5%/);
   assert.match(tr.systemInstruction, /MODEL-TYPES/);
   assert.match(tr.systemInstruction, /DO NOT RATE THE PHOTO/);
-  assert.match(tr.systemInstruction, /CRITICAL ANTI-BIAS RULE/);
-  assert.match(tr.systemInstruction, /HARMONY & PROPORTIONS/);
-  assert.match(tr.systemInstruction, /underage/);
-  assert.match(tr.systemInstruction, /IN-PERSON APPEAL/);
+  assert.match(tr.systemInstruction, /BODY & PHYSIQUE RUBRIC/);
+  assert.match(tr.systemInstruction, /FOR MEN/);
+  assert.match(tr.systemInstruction, /FOR WOMEN/);
+  assert.match(tr.systemInstruction, /bodyVisible/);
   assert.match(tr.systemInstruction, /Türkçe/);
 });
 
-test('parseRatingResponse clamps scores, handles refusals, and parses fenced JSON', () => {
+test('parseRatingResponse clamps scores, handles bodyVisible and refusals, and parses fenced JSON', () => {
   const rated = parseRatingResponse(
-    '```json\n{"status":"rated","overallScore":5.64,"potentialScore":4.2,"tierLabel":"Average","verdict":"Solid base","firstImpression":"Balanced thirds with softer jaw.","categories":{"harmony":5.8,"features":5.9,"skinAndHair":5.2,"appeal":11.5},"strengths":["Even eye spacing","a","b","c"],"drawbacks":["Softer lower third"],"upgrades":["Trim beard line sharper"]}\n```',
+    '```json\n{"status":"rated","bodyVisible":true,"overallScore":7.44,"potentialScore":6.2,"tierLabel":"Top 10%","verdict":"Balanced","firstImpression":"Balanced face and frame.","categories":{"harmony":7.5,"features":7.3,"skinAndHair":7.2,"body":7.6,"appeal":11.5},"strengths":["Good posture","a","b","c"],"drawbacks":["Mild under-eye shadows"],"upgrades":["Build upper back"]}\n```',
   );
   assert.equal(rated.status, 'rated');
-  assert.equal(rated.overallScore, 5.6);
-  assert.equal(rated.potentialScore, 5.6);
+  assert.equal(rated.bodyVisible, true);
+  assert.equal(rated.overallScore, 7.4);
+  assert.equal(rated.potentialScore, 7.4);
+  assert.equal(rated.categories.body, 7.6);
   assert.equal(rated.categories.appeal, 10);
-  assert.equal(rated.categories.harmony, 5.8);
   assert.equal(rated.strengths.length, 3);
 
+  const headshot = parseRatingResponse(
+    '{"status":"rated","bodyVisible":false,"overallScore":6.2,"potentialScore":6.8,"tierLabel":"Above average","verdict":"Clean face","firstImpression":"Balanced.","categories":{"harmony":6.3,"features":6.2,"skinAndHair":6.1,"body":7.9,"appeal":6.2},"strengths":["Good eyes"],"drawbacks":["Flat hair"],"upgrades":["Add volume"]}',
+  );
+  assert.equal(headshot.bodyVisible, false);
+  assert.equal(headshot.categories.body, 0);
+
   const refused = parseRatingResponse(
-    '{"status":"no_person","overallScore":8,"potentialScore":9,"tierLabel":"","verdict":"","firstImpression":"","categories":{"harmony":0,"features":0,"skinAndHair":0,"appeal":0},"strengths":[],"drawbacks":[],"upgrades":[],"refusalReason":"That looks like a coffee mug."}',
+    '{"status":"no_person","bodyVisible":false,"overallScore":8,"potentialScore":9,"tierLabel":"","verdict":"","firstImpression":"","categories":{"harmony":0,"features":0,"skinAndHair":0,"body":0,"appeal":0},"strengths":[],"drawbacks":[],"upgrades":[],"refusalReason":"That looks like a coffee mug."}',
   );
   assert.equal(refused.status, 'no_person');
+  assert.equal(refused.bodyVisible, false);
   assert.equal(refused.overallScore, 0);
   assert.equal(refused.refusalReason, 'That looks like a coffee mug.');
   assert.equal(parseInitialView('?view=rater'), 'rater');
